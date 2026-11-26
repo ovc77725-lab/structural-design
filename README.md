@@ -8,7 +8,8 @@ Aplicación web para diseño de elementos de concreto armado según **RNE E.060*
 - **Modelo 3D** del edificio, generado o importado de ETABS.
 - **Vigas:** viga continua, envolventes, flexión, corte por capacidad, deflexiones, fisuración, anclajes, detallado y cortes.
 - **Columnas:** superficie de interacción biaxial por compatibilidad de deformaciones, esbeltez, confinamiento y corte por capacidad.
-- **Cuadro de columnas:** diseño de todas las columnas por tipo de sección (C-1, C-2, C-3…).
+- **Cuadro de columnas:** diseño de todas las columnas por tipo de sección (C-1, C-2, C-3…), con el análisis de cada columna.
+- **Cuadro de vigas:** diseño de todas las vigas del modelo ETABS, filtro por piso y selección del tramo a revisar.
 - **Zapatas aisladas:** presiones con momentos y sismo, punzonamiento, corte y flexión.
 - **Memoria de cálculo** en PDF y **planos DXF** para AutoCAD.
 - **Nube (Supabase):** cuentas y proyectos guardados.
