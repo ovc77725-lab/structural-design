@@ -1,0 +1,27 @@
+STRUCTURAL DESIGN — CONECTOR CON ETABS
+======================================
+
+1. Descomprime esta carpeta donde quieras (por ejemplo en Documentos).
+2. Abre tu modelo en ETABS y corre el análisis (F5).
+   Opcional: corre también el diseño de concreto de ETABS para comparar.
+3. Haz doble clic en INICIAR.bat y deja abierta la ventana negra.
+4. Usa la app de una de estas dos formas:
+   a) La que se abre sola: http://127.0.0.1:8765
+   b) Tu aplicación web publicada: pulsa "Leer de ETABS". Si el
+      navegador pregunta si el sitio puede acceder a la red local,
+      responde Permitir.
+
+sitio_web.txt
+-------------
+Lista de sitios web que pueden conectarse con tu ETABS (uno por línea).
+Pon ahí la dirección exacta de tu aplicación web publicada
+(ya incluye https://ovc77725-lab.github.io) y vuelve a
+abrir INICIAR.bat. Cualquier otro sitio queda bloqueado.
+
+Enviar armado a ETABS: en "Cuadro de columnas". Si el modelo tiene
+resultados, ETABS debe desbloquearse y esos resultados se borran: la
+app te pide confirmación antes.
+
+Requisitos: Windows, ETABS 18 o posterior, Python 3.
+Funciona con Chrome o Edge. Si algo falla, copia el mensaje de la
+ventana negra.

@@ -1,0 +1,1080 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b1220">
+<meta name="description" content="Diseño de concreto armado: vigas, columnas P-M biaxial, zapatas, memoria de cálculo y conexión con ETABS.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Structural Design — Concreto Armado</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{--bg:#eef1f5;--panel:#fff;--line:#d5dbe3;--ink:#1f2a37;--mut:#64748b;--acc:#1d4ed8;--acc2:#0e7490;--ok:#15803d;--warn:#b45309;--bad:#b91c1c}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font:13px/1.45 'IBM Plex Sans',system-ui,sans-serif;color:var(--ink);background:var(--bg)}
+.appbar{display:flex;align-items:center;gap:12px;background:#1e293b;color:#e2e8f0;padding:7px 14px;flex-wrap:wrap}
+.brand{font-weight:700;letter-spacing:.1em;font-size:13px}
+.brand span{color:#38bdf8}
+.appbar .sub{color:#94a3b8;font-size:12px}
+.appbar .right{margin-left:auto;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.appbar label{color:#94a3b8;font-size:12px;display:flex;gap:5px;align-items:center}
+.appbar select,.appbar input{background:#0f172a;color:#e2e8f0;border:1px solid #334155;border-radius:4px;padding:3px 6px;width:auto;font:inherit;font-size:12px}
+.appbar input[type=number]{width:70px}
+.tbtn{background:#334155;color:#e2e8f0;border:0;border-radius:4px;padding:4px 9px;font:inherit;font-size:12px;cursor:pointer}
+.tbtn:hover{background:#475569}
+.tabs{display:flex;gap:2px;background:#e2e8f0;border-bottom:1px solid var(--line);padding:0 10px;overflow-x:auto}
+.tabs button{border:0;background:transparent;padding:9px 14px;font:inherit;color:var(--mut);cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap;font-weight:500}
+.tabs button.on{color:var(--acc);border-bottom-color:var(--acc);background:#fff}
+.view{display:none;grid-template-columns:310px 1fr;height:calc(100vh - 82px)}
+.view.on{display:grid}
+.side{background:var(--panel);border-right:1px solid var(--line);padding:10px 12px;overflow:auto}
+.main{padding:12px;overflow:auto}
+fieldset{border:1px solid var(--line);border-radius:6px;margin:0 0 10px;padding:6px 10px 8px}
+legend{font-weight:600;color:var(--acc2);font-size:11px;padding:0 4px;text-transform:uppercase;letter-spacing:.05em}
+.f{display:grid;grid-template-columns:1fr 104px;align-items:center;gap:6px;margin:4px 0}
+.f.w{grid-template-columns:1fr}
+.f label{color:#334155;font-size:12px}
+.f.chk{grid-template-columns:18px 1fr}
+input,select,textarea{font:inherit;padding:4px 6px;border:1px solid #cbd5e1;border-radius:4px;width:100%;background:#fff;color:var(--ink)}
+input:focus,select:focus,textarea:focus{outline:2px solid #93c5fd;border-color:#60a5fa}
+input[type=checkbox]{width:auto}
+.card{background:#fff;border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin-bottom:12px}
+.card h3{margin:0 0 8px;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:#334155;display:flex;align-items:center;gap:8px}
+.card h3 .sp{margin-left:auto;font-weight:400;text-transform:none;letter-spacing:0;color:var(--mut)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.grid2>.card{margin-bottom:0}
+.row{margin-bottom:12px}
+table.t{border-collapse:collapse;width:100%;font-size:12px}
+table.t th,table.t td{border:1px solid #e2e8f0;padding:4px 6px;text-align:center}
+table.t th{background:#f1f5f9;font-weight:600;color:#334155}
+table.t td.l,table.t th.l{text-align:left}
+table.cases td{padding:2px}
+table.cases input{padding:3px 4px;text-align:right}
+.ok{color:var(--ok);font-weight:600}.bad{color:var(--bad);font-weight:600}.warn{color:var(--warn);font-weight:600}
+.pill{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:600}
+.pill.ok{background:#dcfce7}.pill.bad{background:#fee2e2}.pill.warn{background:#fef3c7}
+.kpis{display:flex;gap:8px;flex-wrap:wrap}
+.kpi{background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;padding:6px 10px;min-width:120px}
+.kpi b{display:block;font-size:15px;font-family:'IBM Plex Mono',monospace}
+.kpi span{font-size:11px;color:var(--mut)}
+.btn{background:var(--acc);color:#fff;border:0;border-radius:5px;padding:7px 12px;cursor:pointer;font:inherit;font-weight:500}
+.btn:hover{filter:brightness(1.1)}
+.btn.sec{background:#e2e8f0;color:var(--ink)}
+.btn:disabled{opacity:.5;cursor:default}
+.btns{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+svg.dw,svg.plot{max-width:100%;height:auto;display:block;background:#fff}
+.dwwrap{overflow:auto}
+.note{font-size:11.5px;color:var(--mut)}
+.msgs div{margin:2px 0}
+.cv3d{width:100%;height:100%;display:block;background:linear-gradient(#f8fafc,#e9eef5);border-radius:8px;cursor:grab;touch-action:none}
+.cvbox{position:relative;height:calc(100vh - 110px);min-height:420px}
+.cvbox .hint{position:absolute;left:10px;bottom:8px;font-size:11px;color:var(--mut);background:#ffffffcc;padding:3px 8px;border-radius:4px}
+.cvbox .tb{position:absolute;right:10px;top:10px;display:flex;gap:6px}
+.surfbox{height:380px;position:relative}
+.selinfo{background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;padding:8px;font-size:12px}
+.selinfo b{color:var(--acc)}
+.mono{font-family:'IBM Plex Mono',monospace}
+#toast{position:fixed;right:16px;bottom:16px;background:#1e293b;color:#fff;padding:9px 14px;border-radius:6px;display:none;z-index:9;max-width:380px}
+/* memoria */
+.paper{width:794px;margin:0 auto;background:#fff;box-shadow:0 2px 12px #0002;padding:36px 46px;color:#111}
+.mblock{padding:4px 0 10px}
+.paper h1{font-size:18px;text-align:center;margin:0 0 4px;color:#1a365d;letter-spacing:.03em}
+.paper h2{font-size:13.5px;color:#fff;background:#1e3a8a;padding:5px 8px;margin:14px 0 8px}
+.paper h4{font-size:12.5px;margin:10px 0 4px;color:#1e3a8a}
+.paper p,.paper li{font-size:11.5px;margin:3px 0}
+.paper .eq{font-family:'IBM Plex Mono',monospace;font-size:11px;background:#f8fafc;border-left:3px solid #93c5fd;padding:3px 8px;margin:3px 0}
+.paper table.t{font-size:10.5px}
+.paper .hdr{display:grid;grid-template-columns:1fr 1fr;gap:2px 16px;font-size:11.5px;border:1px solid #cbd5e1;padding:8px;margin-top:8px}
+.sign{display:grid;grid-template-columns:1fr 1fr;gap:40px;margin-top:40px;text-align:center;font-size:11px}
+.sign div{border-top:1px solid #333;padding-top:4px}
+@media (max-width:860px){.view.on{grid-template-columns:1fr;height:auto}.side,.main{overflow:visible}.grid2{grid-template-columns:1fr}.cvbox{height:70vh}}
+
+/* ===== Tema v2: entradas resaltadas ===== */
+:root{--bg:#dfe5ee;--acc:#0f766e;--acc2:#b45309;--inb:#fff4c2;--inbd:#f59e0b;--etb:#d1fae5;--etbd:#10b981}
+.appbar{background:#0b1220;border-bottom:2px solid #f59e0b}
+.brand span{color:#fbbf24}
+.tabs{background:#111a2e;border-bottom:1px solid #1e293b;align-items:center;padding-top:5px}
+.tabs button{color:#94a3b8}
+.tabs button.on{color:#0b1220;background:#fbbf24;border-bottom-color:#fbbf24;border-radius:6px 6px 0 0;font-weight:600}
+.legend{margin-left:auto;display:flex;gap:14px;font-size:11px;color:#cbd5e1;padding:0 6px;white-space:nowrap}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-2px;margin-right:5px;border:1.5px solid}
+.side{background:#131c2e;border-right:1px solid #0b1220;color:#e2e8f0}
+.side fieldset{border-color:#2b3a55;background:#182338}
+.side legend{color:#fbbf24}
+.side .f label{color:#cbd5e1}
+.side .note{color:#94a3b8}
+.side input,.side select,.side textarea,.appbar input,.appbar select{background:var(--inb);border:1.5px solid var(--inbd);color:#111827;font-weight:600}
+.side input:focus,.side select:focus,.side textarea:focus,.appbar input:focus,.appbar select:focus{outline:2px solid #fde047;border-color:#d97706}
+.side input.et,.side select.et,.appbar input.et{background:var(--etb);border-color:var(--etbd)}
+.side input:disabled,.side select:disabled{background:#2b3a55;border-color:#3b4a66;color:#8090a8;font-weight:400}
+input[type=checkbox]{accent-color:#f59e0b}
+.side table.t th,.side table.t td{border-color:#2b3a55}
+.side table.t th{background:#22304a;color:#e2e8f0}
+.side .selinfo{background:#0f1729;border-color:#2b3a55;color:#e2e8f0}
+.side .selinfo b{color:#fbbf24}
+.side .selinfo .warn{color:#fbbf24}
+.side .btn.sec{background:#2b3a55;color:#f1f5f9}
+.btn{background:#0f766e}
+.side .etbox{border-color:#10b981}
+.side .etbox legend{color:#34d399}
+.steps{margin:4px 0 6px 18px;padding:0;font-size:12px;color:#cbd5e1}
+.steps li{margin:3px 0}
+.chip{font-size:11px;padding:3px 9px;border-radius:999px;background:#1e293b;color:#94a3b8;white-space:nowrap;max-width:260px;overflow:hidden;text-overflow:ellipsis}
+.chip.on{background:#065f46;color:#d1fae5}
+.tbtn.et{background:#059669;color:#fff;font-weight:600}
+.tbtn.et:hover{background:#047857}
+.card{border-color:#c5cedb;box-shadow:0 1px 3px #0f172a14}
+.card h3{color:#0f172a;border-left:3px solid #f59e0b;padding-left:8px}
+.kpi{border-left:3px solid #0f766e}
+.cvbox .tb label.tbtn{background:#334155}
+#cloudDlg input{background:#fff4c2;border:1.5px solid #f59e0b;font-weight:600}
+.side textarea.paste{height:70px;font-size:11px;font-weight:400;font-family:'IBM Plex Mono',monospace}
+details summary{cursor:pointer;color:#0f766e;font-weight:600}
+.steps b{color:#fde68a}
+</style>
+</head>
+<body>
+<header class="appbar">
+  <div class="brand">STRUCTURAL <span>DESIGN</span></div>
+  <div class="sub" id="projTitle"></div>
+  <div class="right">
+    <label>Norma <select id="gNorma"><option value="E060">RNE E.060 (Perú)</option><option value="ACI">ACI 318-19</option></select></label>
+    <label>Sistema <select id="gSis"><option value="M">Muros / Dual tipo I</option><option value="P">Pórticos / Dual tipo II</option></select></label>
+    <label>f'c <input type="number" id="gFc" step="10"> kg/cm²</label>
+    <label>fy <input type="number" id="gFy" step="100"> kg/cm²</label>
+    <span class="chip" id="etChip"></span><button class="tbtn et" id="bLive" hidden title="Leer el modelo abierto en ETABS">🔌 Leer de ETABS</button><button class="tbtn et" id="bEtabs" title="Subir el Excel de tablas exportado desde ETABS (o el .json del script)">⚡ Importar ETABS</button><input type="file" id="fEtabs" accept=".xlsx,.xls,.csv,.json" multiple hidden>
+    <button class="tbtn et" id="bCloud" hidden title="Cuenta y proyectos guardados en la nube">☁ Nube</button>
+    <button class="tbtn" id="bSave" title="Guardar proyecto (.json)">Guardar</button>
+    <button class="tbtn" id="bOpen" title="Abrir proyecto (.json)">Abrir</button>
+    <input type="file" id="fOpen" accept=".json" hidden>
+  </div>
+</header>
+<nav class="tabs" id="tabs">
+  <button data-t="modelo" class="on">🧱 Modelo 3D</button>
+  <button data-t="viga">📏 Vigas</button>
+  <button data-t="col">🏛️ Columnas (P-M)</button>
+  <button data-t="lote">📋 Cuadro de columnas</button>
+  <button data-t="zap">⬛ Zapatas</button>
+  <button data-t="memo">📄 Memoria de cálculo</button>
+  <span class="legend"><span><i style="background:#fff4c2;border-color:#f59e0b"></i>Dato a ingresar</span><span><i style="background:#d1fae5;border-color:#10b981"></i>Importado de ETABS</span><span><i style="background:#fff;border-color:#94a3b8"></i>Resultado calculado</span></span>
+</nav>
+
+<section class="view on" id="v-modelo">
+  <aside class="side" id="s-modelo"></aside>
+  <div class="main">
+    <div class="cvbox">
+      <canvas class="cv3d" id="cvModel"></canvas>
+      <div class="tb"><button class="tbtn" id="bResetView">Vista inicial</button><button class="tbtn" id="bTop">Planta</button><label class="tbtn"><input type="checkbox" id="chkSlab" checked> Losas</label></div>
+      <div class="hint">Arrastrar: rotar · Shift/clic derecho + arrastrar: mover · Rueda: zoom · Clic en un elemento: seleccionar</div>
+    </div>
+  </div>
+</section>
+
+<section class="view" id="v-viga">
+  <aside class="side" id="s-viga"></aside>
+  <div class="main" id="m-viga"></div>
+</section>
+
+<section class="view" id="v-col">
+  <aside class="side" id="s-col"></aside>
+  <div class="main" id="m-col"></div>
+</section>
+
+<section class="view" id="v-lote">
+  <aside class="side" id="s-lote"></aside>
+  <div class="main" id="m-lote"></div>
+</section>
+
+<section class="view" id="v-zap">
+  <aside class="side" id="s-zap"></aside>
+  <div class="main" id="m-zap"></div>
+</section>
+
+<section class="view" id="v-memo">
+  <aside class="side" id="s-memo"></aside>
+  <div class="main"><div class="paper" id="paper"></div></div>
+</section>
+<div id="toast"></div>
+<div id="cloudDlg" hidden style="position:fixed;inset:0;background:#0b1220aa;z-index:8;display:none;align-items:flex-start;justify-content:center;padding-top:70px">
+ <div style="background:#fff;border-radius:10px;width:min(560px,94vw);max-height:80vh;overflow:auto;padding:16px 18px;box-shadow:0 10px 40px #0006">
+  <div style="display:flex;align-items:center;gap:8px"><b style="font-size:15px">☁ Proyectos en la nube</b><span id="cloudUser" class="note" style="margin-left:auto"></span><button class="btn sec" id="cloudClose">Cerrar</button></div>
+  <div id="cloudBody" style="margin-top:12px"></div>
+ </div>
+</div>
+
+<script>
+"use strict";
+/* ============================================================
+   DATOS BASE
+   ============================================================ */
+const BARS={'6mm':[0.6,0.28],'8mm':[0.8,0.50],'3/8"':[0.953,0.71],'12mm':[1.2,1.13],'1/2"':[1.27,1.29],'5/8"':[1.59,1.99],'3/4"':[1.91,2.84],'1"':[2.54,5.10],'1 3/8"':[3.58,10.06]};
+const dbar=k=>BARS[k][0], Abar=k=>BARS[k][1];
+const NORMAS={
+ E060:{name:'RNE E.060 (Perú)',phiF:.9,phiV:.85,phiC:.70,
+   combos:[{n:'1.4CM+1.7CV',d:1.4,l:1.7,e:0},{n:'1.25(CM+CV)+{E}',d:1.25,l:1.25,e:1},{n:'1.25(CM+CV)−{E}',d:1.25,l:1.25,e:-1},{n:'0.9CM+{E}',d:.9,l:0,e:1},{n:'0.9CM−{E}',d:.9,l:0,e:-1}],
+   gravity:{d:1.4,l:1.7},s0:10,faceRatio:1/3},
+ ACI:{name:'ACI 318-19',phiF:.9,phiV:.75,phiC:.65,
+   combos:[{n:'1.2D+1.6L',d:1.2,l:1.6,e:0},{n:'1.2D+1.0L+{E}',d:1.2,l:1.0,e:1},{n:'1.2D+1.0L−{E}',d:1.2,l:1.0,e:-1},{n:'0.9D+{E}',d:.9,l:0,e:1},{n:'0.9D−{E}',d:.9,l:0,e:-1}],
+   gravity:{d:1.2,l:1.6},s0:5,faceRatio:1/2}
+};
+const DEF={
+ proj:{nombre:'Edificio demo 4 niveles',ing:'Ing. Oswaldo Valverde Cielo',cip:'CIP 211780',ubic:'Lima, Perú',obs:'Diseño por resistencia según la norma seleccionada. Cargas de gravedad por área tributaria; momentos sísmicos ingresados del análisis sísmico (ETABS u otro). Verificar esbeltez de columnas y control de deflexiones cuando corresponda.'},
+ norma:'E060',sis:'M',fc:210,fy:4200,lote:{rec:4,est:'3/8"',rmax:4},
+ model:{pisos:4,hp:3.0,sx:'6.85, 4.80, 5.20',sy:'5.50, 5.00, 4.50',vb:30,vh:60,cb:50,ch:50,losa:'Y',cm:0.55,cv:0.20},
+ viga:{nombre:'VIGA Eje C (0.30x0.60) – Nivel 1',ejes:'1,2,3,4',b:30,h:60,rec:4,est:'3/8"',sup:'3/4"',inf:'5/8"',cw:50,luces:'6.85, 4.80, 5.20',wd:'2.60',wl:'0.95',pp:true,ms:9,izq:'emp',der:'emp',sism:true,etabs:null},
+ col:{nombre:'Columna C2 (2-B) – Piso 1',b:50,h:50,rec:4,est:'3/8"',dc:'3/4"',nx:3,dx:'5/8"',ny:3,dy:'5/8"',hn:2.40,vh:60,etabs:'',
+   cases:{D:{p:120,mx:2.5,my:1.8,v:1.2},L:{p:35,mx:0.8,my:0.6,v:0.4},SX:{p:12,mx:18,my:2,v:9},SY:{p:10,mx:2,my:15,v:8}}},
+ zap:{nombre:'Zapata Z-1 (C2)',pd:120,pl:35,cb:50,ch:50,qa:2.0,df:1.50,gm:2.0,sc:0.50,fc:210,bar:'5/8"',rec:7.5,hmin:50,mgx:0,mgy:0,psx:0,mxsx:0,mysx:0,psy:0,mxsy:0,mysy:0}
+};
+let S=structuredClone(DEF);
+let SEL={t:'vx',j:2,k:1};
+const R={};
+let DL=null;
+let ET=null;const ETK=new Set();let ETT=null,LOTE=null;
+const LOCAL=location.protocol==='http:'&&/^(127\.0\.0\.1|localhost)$/.test(location.hostname);
+const WEB=!LOCAL&&location.protocol==='https:'&&!/claude/i.test(location.hostname)&&!(window.claude&&window.claude.use);
+const API=LOCAL?'':'http://127.0.0.1:8765';let LIVE=LOCAL;
+
+/* ============================================================
+   UTILIDADES
+   ============================================================ */
+const $=s=>document.querySelector(s);
+const fx=(v,n=2)=>(v===null||v===undefined||!isFinite(v))?'—':Number(v).toFixed(n);
+const r5up=v=>Math.ceil(v/5-1e-9)*5;
+const r25dn=v=>Math.floor(v/2.5+1e-9)*2.5;
+const sfmt=s=>(s/100).toFixed(Math.abs(s*10%50)>1e-6?3:2).replace(/^0\./,'.');
+const beta1=fc=>fc<=280?.85:Math.max(.65,.85-.05*(fc-280)/70);
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const parseList=s=>String(s).split(/[,;\s]+/).map(Number).filter(v=>isFinite(v)&&v>0);
+const parseList0=s=>String(s).split(/[,;\s]+/).filter(x=>x!=='').map(Number).filter(v=>isFinite(v)&&v>=0);
+const expand=(s,n)=>{const a=parseList0(s);if(!a.length)return Array(n).fill(0);return Array.from({length:n},(_,i)=>a[Math.min(i,a.length-1)])};
+const letter=j=>String.fromCharCode(65+j);
+const barTxt=(n,k)=>`${n}Ø${k}`;
+function toast(m,ms=3200){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(t._h);t._h=setTimeout(()=>t.style.display='none',ms)}
+function getP(o,p){return p.split('.').reduce((a,k)=>a?.[k],o)}
+function setP(o,p,v){const ks=p.split('.');const last=ks.pop();const t=ks.reduce((a,k)=>a[k],o);t[last]=v}
+function asMinCoef(N,fc,fy){return S.norma==='E060'?0.7*Math.sqrt(fc)/fy:Math.max(0.8*Math.sqrt(fc)/fy,14/fy)}
+function asReq(Mu,b,d,fc,fy){if(Mu<=1e-9)return 0;const Rn=Mu*1e5/(0.9*b*d*d);const t=1-2*Rn/(0.85*fc);if(t<0)return NaN;return 0.85*fc/fy*(1-Math.sqrt(t))*b*d}
+function phiMn(As,b,d,fc,fy){const a=As*fy/(0.85*fc*b);return 0.9*As*fy*(d-a/2)/1e5}
+function asMaxBeam(b,d,fc,fy){const b1=beta1(fc);if(S.norma==='E060'){const rb=0.85*b1*fc/fy*6000/(6000+fy);return 0.75*rb*b*d}return 0.85*b1*fc/fy*(0.003/0.008)*b*d}
+function perLayer(b,cov,dbl){const sc=Math.max(2.5,dbl);return Math.max(1,Math.floor((b-2*cov+sc)/(dbl+sc)))}
+function gauss(A,B){const n=B.length;for(let i=0;i<n;i++){let p=i;for(let r=i+1;r<n;r++)if(Math.abs(A[r][i])>Math.abs(A[p][i]))p=r;[A[i],A[p]]=[A[p],A[i]];[B[i],B[p]]=[B[p],B[i]];for(let r=i+1;r<n;r++){const f=A[r][i]/A[i][i];for(let c=i;c<n;c++)A[r][c]-=f*A[i][c];B[r]-=f*B[i]}}const x=Array(n).fill(0);for(let i=n-1;i>=0;i--){let s=B[i];for(let c=i+1;c<n;c++)s-=A[i][c]*x[c];x[i]=s/A[i][i]}return x}
+
+/* ============================================================
+   MOTOR DE DIBUJO (SVG + DXF desde la misma geometría, en cm)
+   ============================================================ */
+const LAY={C:{n:'CONCRETO',hex:'#334155',aci:7},S:{n:'ACERO_LONG',hex:'#c0392b',aci:1},E:{n:'ESTRIBOS',hex:'#15803d',aci:3},D:{n:'COTAS',hex:'#64748b',aci:8},T:{n:'TEXTO',hex:'#1f2a37',aci:7},P:{n:'DIAG_POS',hex:'#dc2626',aci:1},N:{n:'DIAG_NEG',hex:'#2563eb',aci:5},A:{n:'EJES',hex:'#94a3b8',aci:9},H:{n:'RELLENO',hex:'#e2e8f0',aci:254},G:{n:'TERRENO',hex:'#a16207',aci:42}};
+class Dw{
+ constructor(){this.it=[];this.x0=1e18;this.y0=1e18;this.x1=-1e18;this.y1=-1e18}
+ ext(x,y){this.x0=Math.min(this.x0,x);this.x1=Math.max(this.x1,x);this.y0=Math.min(this.y0,y);this.y1=Math.max(this.y1,y)}
+ line(x1,y1,x2,y2,L='C',o={}){this.it.push({k:'l',x1,y1,x2,y2,L,...o});this.ext(x1,y1);this.ext(x2,y2);return this}
+ rect(x,y,w,h,L='C',o={}){this.it.push({k:'r',x,y,rw:w,rh:h,L,...o});this.ext(x,y);this.ext(x+w,y+h);return this}
+ circ(x,y,r,L='S',o={}){this.it.push({k:'c',x,y,r,L,...o});this.ext(x-r,y-r);this.ext(x+r,y+r);return this}
+ poly(pts,L='C',o={}){this.it.push({k:'p',pts,L,...o});pts.forEach(p=>this.ext(p[0],p[1]));return this}
+ text(x,y,s,h,L='T',o={}){this.it.push({k:'t',x,y,s:String(s),h,L,...o});const w=String(s).length*h*0.55;const a=o.a||'middle';const xa=a==='middle'?x-w/2:a==='end'?x-w:x;if(o.rot){this.ext(x-h,y-w);this.ext(x+h,y+w)}else{this.ext(xa,y-h*.3);this.ext(xa+w,y+h)}return this}
+ dimH(x1,x2,y,s,h,tick){tick=tick||h*.5;this.line(x1,y,x2,y,'D');this.line(x1-tick,y-tick,x1+tick,y+tick,'D');this.line(x2-tick,y-tick,x2+tick,y+tick,'D');this.line(x1,y-tick*1.6,x1,y+tick*1.6,'D');this.line(x2,y-tick*1.6,x2,y+tick*1.6,'D');this.text((x1+x2)/2,y+h*.35,s,h,'T');return this}
+ dimV(x,y1,y2,s,h,tick){tick=tick||h*.5;this.line(x,y1,x,y2,'D');this.line(x-tick,y1-tick,x+tick,y1+tick,'D');this.line(x-tick,y2-tick,x+tick,y2+tick,'D');this.text(x-h*.4,(y1+y2)/2,s,h,'T',{rot:90});return this}
+ add(o,dx,dy){o.it.forEach(e=>{const c={...e};if(c.k==='l'){c.x1+=dx;c.x2+=dx;c.y1+=dy;c.y2+=dy}else if(c.k==='p'){c.pts=c.pts.map(p=>[p[0]+dx,p[1]+dy])}else{c.x+=dx;c.y+=dy}this.it.push(c)});this.ext(o.x0+dx,o.y0+dy);this.ext(o.x1+dx,o.y1+dy);return this}
+}
+function toSVG(D,pxW,pad){
+ pad=pad??(D.x1-D.x0)*0.02;const W=D.x1-D.x0+2*pad,H=D.y1-D.y0+2*pad;const vx=D.x0-pad,vy=-(D.y1+pad);
+ const pxH=Math.round(pxW*H/W);
+ let s=`<svg xmlns="http://www.w3.org/2000/svg" class="dw" width="${pxW}" height="${pxH}" viewBox="${vx} ${vy} ${W} ${H}" font-family="IBM Plex Sans, Arial">`;
+ for(const e of D.it){const col=e.c||LAY[e.L].hex;const sw=e.w||1;const dash=e.dash?` stroke-dasharray="${e.dash===true?'6 4':e.dash}"`:'';
+  if(e.k==='l')s+=`<line x1="${e.x1}" y1="${-e.y1}" x2="${e.x2}" y2="${-e.y2}" stroke="${col}" stroke-width="${sw}" vector-effect="non-scaling-stroke"${dash}/>`;
+  else if(e.k==='r')s+=`<rect x="${e.x}" y="${-(e.y+e.rh)}" width="${e.rw}" height="${e.rh}" fill="${e.f||'none'}" fill-opacity="${e.op??1}" stroke="${e.nostroke?'none':col}" stroke-width="${sw}" vector-effect="non-scaling-stroke"${dash}/>`;
+  else if(e.k==='c')s+=`<circle cx="${e.x}" cy="${-e.y}" r="${e.r}" fill="${e.f||'none'}" stroke="${col}" stroke-width="${e.sw||1}" vector-effect="non-scaling-stroke"/>`;
+  else if(e.k==='p')s+=`<${e.closed?'polygon':'polyline'} points="${e.pts.map(p=>p[0].toFixed(2)+','+(-p[1]).toFixed(2)).join(' ')}" fill="${e.f||'none'}" fill-opacity="${e.op??1}" stroke="${e.nostroke?'none':col}" stroke-width="${e.sw||1}" vector-effect="non-scaling-stroke"${dash}/>`;
+  else if(e.k==='t'){const a=e.a||'middle';const tr=e.rot?` transform="rotate(${-e.rot} ${e.x} ${-e.y})"`:'';s+=`<text x="${e.x}" y="${-e.y}" font-size="${e.h}" text-anchor="${a}" fill="${e.c||LAY[e.L].hex}"${e.b?' font-weight="600"':''}${tr}>${esc(e.s)}</text>`}
+ }
+ return s+'</svg>';
+}
+function dxfTxt(s){return String(s).replace(/Ø/g,'%%c').replace(/[áÁ]/g,'a').replace(/[éÉ]/g,'e').replace(/[íÍ]/g,'i').replace(/[óÓ]/g,'o').replace(/[úÚ]/g,'u').replace(/[ñ]/g,'n').replace(/[Ñ]/g,'N').replace(/[–−]/g,'-').replace(/[²]/g,'2').replace(/[·]/g,'.').replace(/[^\x20-\x7E]/g,'')}
+function toDXF(D){
+ const n=v=>Number(v).toFixed(4);const o=[];const ent=(...a)=>o.push(a.join('\n'));
+ const usedL=new Set(D.it.map(e=>e.L));
+ let h='0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1009\n9\n$INSUNITS\n70\n5\n0\nENDSEC\n0\nSECTION\n2\nTABLES\n0\nTABLE\n2\nLAYER\n70\n'+usedL.size+'\n';
+ usedL.forEach(k=>{h+=`0\nLAYER\n2\n${LAY[k].n}\n70\n0\n62\n${LAY[k].aci}\n6\nCONTINUOUS\n`});
+ h+='0\nENDTAB\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n';
+ const L=(x1,y1,x2,y2,ly)=>ent('0','LINE','8',ly,'10',n(x1),'20',n(y1),'30','0','11',n(x2),'21',n(y2),'31','0');
+ for(const e of D.it){const ly=LAY[e.L].n;
+  if(e.k==='l')L(e.x1,e.y1,e.x2,e.y2,ly);
+  else if(e.k==='r'){if(e.f&&e.nostroke)continue;const p=[[e.x,e.y],[e.x+e.rw,e.y],[e.x+e.rw,e.y+e.rh],[e.x,e.y+e.rh]];for(let i=0;i<4;i++)L(...p[i],...p[(i+1)%4],ly)}
+  else if(e.k==='c')ent('0','CIRCLE','8',ly,'10',n(e.x),'20',n(e.y),'30','0','40',n(e.r));
+  else if(e.k==='p'){const p=e.pts;for(let i=0;i<p.length-1;i++)L(...p[i],...p[i+1],ly);if(e.closed)L(...p[p.length-1],...p[0],ly)}
+  else if(e.k==='t'){const a=e.a==='end'?2:e.a==='start'?0:1;const arr=['0','TEXT','8',ly,'10',n(e.x),'20',n(e.y),'30','0','40',n(e.h*.8),'1',dxfTxt(e.s)];if(e.rot)arr.push('50',n(e.rot));if(a)arr.push('72',a,'11',n(e.x),'21',n(e.y),'31','0');ent(...arr)}
+ }
+ return h+o.join('\n')+'\n0\nENDSEC\n0\nEOF\n';
+}
+
+/* ============================================================
+   GRÁFICOS XY (diagramas P-M, Mx-My)
+   ============================================================ */
+function niceStep(r,n){const s=r/n;const p=Math.pow(10,Math.floor(Math.log10(s)));const f=s/p;return(f<1.5?1:f<3?2:f<7?5:10)*p}
+function plotXY(o){
+ const W=o.w||520,H=o.h||380,m={l:56,r:14,t:26,b:40};let xs=[0],ys=[0];
+ o.series.forEach(s=>s.pts.forEach(p=>{xs.push(p[0]);ys.push(p[1])}));(o.pts||[]).forEach(p=>{xs.push(p.x);ys.push(p.y)});
+ let x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);const px=(x1-x0)*.07||1,py=(y1-y0)*.07||1;x0-=px;x1+=px;y0-=py;y1+=py;
+ const iw=W-m.l-m.r,ih=H-m.t-m.b;
+ if(o.eq){const sx=iw/(x1-x0),sy=ih/(y1-y0);if(sx>sy){const c=(x0+x1)/2,hw=iw/sy/2;x0=c-hw;x1=c+hw}else{const c=(y0+y1)/2,hh=ih/sx/2;y0=c-hh;y1=c+hh}}
+ const X=x=>m.l+(x-x0)/(x1-x0)*iw,Y=y=>m.t+(y1-y)/(y1-y0)*ih;
+ let s=`<svg xmlns="http://www.w3.org/2000/svg" class="plot" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-family="IBM Plex Sans, Arial" font-size="10.5">`;
+ s+=`<rect x="0" y="0" width="${W}" height="${H}" fill="#fff"/><rect x="${m.l}" y="${m.t}" width="${iw}" height="${ih}" fill="#fff" stroke="#cbd5e1"/>`;
+ const sxs=niceStep(x1-x0,6),sys=niceStep(y1-y0,6);
+ for(let v=Math.ceil(x0/sxs)*sxs;v<=x1;v+=sxs){s+=`<line x1="${X(v)}" y1="${m.t}" x2="${X(v)}" y2="${m.t+ih}" stroke="#eef2f7"/><text x="${X(v)}" y="${m.t+ih+13}" text-anchor="middle" fill="#64748b">${+v.toFixed(6)}</text>`}
+ for(let v=Math.ceil(y0/sys)*sys;v<=y1;v+=sys){s+=`<line x1="${m.l}" y1="${Y(v)}" x2="${m.l+iw}" y2="${Y(v)}" stroke="#eef2f7"/><text x="${m.l-5}" y="${Y(v)+3.5}" text-anchor="end" fill="#64748b">${+v.toFixed(6)}</text>`}
+ s+=`<line x1="${X(0)}" y1="${m.t}" x2="${X(0)}" y2="${m.t+ih}" stroke="#94a3b8"/><line x1="${m.l}" y1="${Y(0)}" x2="${m.l+iw}" y2="${Y(0)}" stroke="#94a3b8"/>`;
+ for(const se of o.series){const d=se.pts.map((p,i)=>(i?'L':'M')+X(p[0]).toFixed(1)+' '+Y(p[1]).toFixed(1)).join(' ')+(se.closed?' Z':'');
+  s+=`<path d="${d}" fill="${se.fill||'none'}" fill-opacity="${se.op??.15}" stroke="${se.c}" stroke-width="${se.wd||2}"${se.dash?' stroke-dasharray="6 4"':''}/>`}
+ for(const p of (o.pts||[])){s+=`<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="4" fill="${p.c}" stroke="#fff"/>`;if(p.lab)s+=`<text x="${X(p.x)+6}" y="${Y(p.y)-5}" fill="${p.c}" font-size="9.5">${esc(p.lab)}</text>`}
+ if(o.title)s+=`<text x="${m.l}" y="16" font-weight="600" font-size="12" fill="#1f2a37">${esc(o.title)}</text>`;
+ if(o.leg){let lx=W-m.r-6;o.leg.slice().reverse().forEach(l=>{const tw=l.t.length*5.6+22;lx-=tw;s+=`<line x1="${lx}" y1="13" x2="${lx+16}" y2="13" stroke="${l.c}" stroke-width="2"${l.dash?' stroke-dasharray="5 3"':''}/><text x="${lx+19}" y="16.5" fill="#334155" font-size="10">${esc(l.t)}</text>`})}
+ s+=`<text x="${m.l+iw/2}" y="${H-6}" text-anchor="middle" fill="#334155">${esc(o.xl||'')}</text><text transform="rotate(-90 13 ${m.t+ih/2})" x="13" y="${m.t+ih/2}" text-anchor="middle" fill="#334155">${esc(o.yl||'')}</text>`;
+ return s+'</svg>';
+}
+
+/* ============================================================
+   VISOR 3D (proyección ortográfica, canvas)
+   ============================================================ */
+class View3D{
+ constructor(cv){this.cv=cv;this.ctx=cv.getContext('2d');this.yaw=-0.75;this.pitch=0.5;this.zoom=1;this.panX=0;this.panY=0;this.scene=null;this.onPick=null;this.c=[0,0,0];this.rad=1;
+  let drag=null;
+  cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY,mv:0,pan:e.shiftKey||e.button===2}});
+  cv.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.mv+=Math.abs(dx)+Math.abs(dy);drag.x=e.clientX;drag.y=e.clientY;
+   if(drag.pan){this.panX+=dx;this.panY+=dy}else{this.yaw+=dx*0.008;this.pitch=Math.min(1.5707,Math.max(-0.2,this.pitch+dy*0.008))}this.draw()});
+  cv.addEventListener('pointerup',e=>{if(drag&&drag.mv<5&&this.onPick){const r=cv.getBoundingClientRect();this.pick(e.clientX-r.left,e.clientY-r.top)}drag=null});
+  cv.addEventListener('contextmenu',e=>e.preventDefault());
+  cv.addEventListener('wheel',e=>{e.preventDefault();this.zoom*=e.deltaY<0?1.1:1/1.1;this.draw()},{passive:false});
+  new ResizeObserver(()=>this.draw()).observe(cv);
+ }
+ setScene(sc,refit){this.scene=sc;if(refit)this.fit();this.draw()}
+ fit(){const b=this.scene.bounds;this.c=[(b[0]+b[3])/2,(b[1]+b[4])/2,(b[2]+b[5])/2];this.rad=Math.hypot(b[3]-b[0],b[4]-b[1],b[5]-b[2])/2||1;this.zoom=1;this.panX=0;this.panY=0}
+ proj(x,y,z){x-=this.c[0];y-=this.c[1];z-=this.c[2];const cy=Math.cos(this.yaw),sy=Math.sin(this.yaw);const x1=x*cy-y*sy,y1=x*sy+y*cy;const cp=Math.cos(this.pitch),sp=Math.sin(this.pitch);
+  const s=Math.min(this.W,this.H)/(2.25*this.rad)*this.zoom;return[this.W/2+x1*s+this.panX,this.H/2-(y1*sp+z*cp)*s+this.panY,y1*cp-z*sp]}
+ draw(){const cv=this.cv,dpr=window.devicePixelRatio||1;const w=cv.clientWidth,h=cv.clientHeight;if(!w||!h||!this.scene)return;if(cv.width!==Math.round(w*dpr)||cv.height!==Math.round(h*dpr)){cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr)}
+  this.W=w;this.H=h;const g=this.ctx;g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,w,h);const sc=this.scene;
+  for(const l of sc.lines||[]){const a=this.proj(...l.a),b=this.proj(...l.b);g.strokeStyle=l.c||'#94a3b8';g.lineWidth=l.w||1;g.setLineDash(l.dash?[5,4]:[]);g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(b[0],b[1]);g.stroke()}
+  g.setLineDash([]);
+  if(sc.faces){const F=sc.faces.map(f=>{const p=f.pts.map(q=>this.proj(...q));return{p,d:p.reduce((s,q)=>s+q[2],0)/p.length,f}});F.sort((a,b)=>b.d-a.d);
+   for(const it of F){g.beginPath();it.p.forEach((q,i)=>i?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1]));g.closePath();g.fillStyle=it.f.fill;g.fill();if(it.f.stroke){g.strokeStyle=it.f.stroke;g.lineWidth=it.f.sw||0.7;g.stroke()}}}
+  for(const l of sc.over||[]){const a=this.proj(...l.a),b=this.proj(...l.b);g.strokeStyle=l.c;g.lineWidth=l.w||1;g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(b[0],b[1]);g.stroke()}
+  for(const p of sc.points||[]){const a=this.proj(...p.p);g.fillStyle=p.c;g.beginPath();g.arc(a[0],a[1],p.r||4,0,7);g.fill();g.strokeStyle='#fff';g.lineWidth=1;g.stroke()}
+  g.font='600 11px IBM Plex Sans, Arial';g.textAlign='center';g.textBaseline='middle';
+  for(const t of sc.labels||[]){const a=this.proj(...t.p);if(t.bubble){g.fillStyle='#fff';g.strokeStyle='#475569';g.lineWidth=1;g.beginPath();g.arc(a[0],a[1],10,0,7);g.fill();g.stroke()}g.fillStyle=t.c||'#334155';g.fillText(t.t,a[0],a[1])}
+ }
+ pick(x,y){const P=this.scene.picks||[];let best=null,bd=22;for(const p of P){const a=this.proj(...p.c);const d=Math.hypot(a[0]-x,a[1]-y);if(d<bd){bd=d;best=p}}if(best)this.onPick(best.id)}
+}
+function boxFaces(x0,x1,y0,y1,z0,z1,fill,stroke){const v=[[x0,y0,z0],[x1,y0,z0],[x1,y1,z0],[x0,y1,z0],[x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1]];
+ return[[0,1,2,3],[4,5,6,7],[0,1,5,4],[1,2,6,5],[2,3,7,6],[3,0,4,7]].map(f=>({pts:f.map(i=>v[i]),fill,stroke}))}
+
+/* ============================================================
+   MODELO DEL EDIFICIO
+   ============================================================ */
+function modelGrid(){const M=S.model;const LX=parseList(M.sx),LY=parseList(M.sy);const X=[0];LX.forEach(l=>X.push(+(X[X.length-1]+l).toFixed(4)));const Y=[0];LY.forEach(l=>Y.push(+(Y[Y.length-1]+l).toFixed(4)));const Z=Array.from({length:M.pisos+1},(_,k)=>k*M.hp);return{LX,LY,X,Y,Z}}
+function buildModelScene(){
+ if(ET)return buildEtabsScene();
+ const M=S.model,G=modelGrid(),{X,Y,Z}=G;const faces=[],lines=[],labels=[],picks=[];
+ const vb=M.vb/100,vh=M.vh/100,cb=M.cb/100,ch=M.ch/100;const showSlab=$('#chkSlab')?.checked!==false;
+ const Xm=X[X.length-1],Ym=Y[Y.length-1],Zm=Z[Z.length-1];
+ X.forEach((x,i)=>{lines.push({a:[x,-1.8,0],b:[x,Ym+1.2,0],c:'#94a3b8',dash:1});labels.push({p:[x,-2.5,0],t:String(i+1),bubble:1})});
+ Y.forEach((y,j)=>{lines.push({a:[-1.8,y,0],b:[Xm+1.2,y,0],c:'#94a3b8',dash:1});labels.push({p:[-2.5,y,0],t:letter(j),bubble:1})});
+ for(let k=1;k<Z.length;k++)labels.push({p:[Xm+1.6,Ym,Z[k]],t:'N'+(k)+' +'+Z[k].toFixed(2),c:'#64748b'});
+ for(let k=1;k<Z.length;k++){
+  X.forEach((x,i)=>Y.forEach((y,j)=>{const s=SEL&&SEL.t==='col'&&SEL.i===i&&SEL.j===j&&SEL.k===k;const sl=SEL&&SEL.t==='col'&&SEL.i===i&&SEL.j===j;
+   faces.push(...boxFaces(x-cb/2,x+cb/2,y-ch/2,y+ch/2,Z[k-1],Z[k]-vh,s?'rgba(185,28,28,.9)':sl?'rgba(220,38,38,.35)':'rgba(148,163,184,.5)','rgba(51,65,85,.45)'));
+   picks.push({id:{t:'col',i,j,k},c:[x,y,(Z[k-1]+Z[k])/2]})}));
+  Y.forEach((y,j)=>{for(let i=0;i<X.length-1;i++){const s=SEL&&SEL.t==='vx'&&SEL.j===j&&SEL.k===k;faces.push(...boxFaces(X[i],X[i+1],y-vb/2,y+vb/2,Z[k]-vh,Z[k],s?'rgba(14,165,233,.8)':'rgba(203,213,225,.45)','rgba(51,65,85,.4)'));picks.push({id:{t:'vx',j,k},c:[(X[i]+X[i+1])/2,y,Z[k]-vh/2]})}});
+  X.forEach((x,i)=>{for(let j=0;j<Y.length-1;j++){const s=SEL&&SEL.t==='vy'&&SEL.i===i&&SEL.k===k;faces.push(...boxFaces(x-vb/2,x+vb/2,Y[j],Y[j+1],Z[k]-vh,Z[k],s?'rgba(14,165,233,.8)':'rgba(203,213,225,.45)','rgba(51,65,85,.4)'));picks.push({id:{t:'vy',i,k},c:[x,(Y[j]+Y[j+1])/2,Z[k]-vh/2]})}});
+  if(showSlab)faces.push({pts:[[0,0,Z[k]],[Xm,0,Z[k]],[Xm,Ym,Z[k]],[0,Ym,Z[k]]],fill:'rgba(125,170,230,.10)',stroke:'rgba(100,140,200,.25)'});
+ }
+ return{faces,lines,labels,picks,bounds:[-2.5,-2.5,0,Xm+1,Ym+1,Zm]};
+}
+function tributary(){
+ const M=S.model,{LX,LY,X,Y,Z}=modelGrid();const pisos=M.pisos;
+ const halfX=i=>(i>0?LX[i-1]/2:0)+(i<LX.length?LX[i]/2:0);const halfY=j=>(j>0?LY[j-1]/2:0)+(j<LY.length?LY[j]/2:0);
+ const out={};
+ if(!SEL)return out;
+ if(SEL.t==='vx'||SEL.t==='vy'){
+  const isX=SEL.t==='vx';const tw=isX?halfY(SEL.j):halfX(SEL.i);
+  let w=tw;if(M.losa==='2D')w=tw*0.5;else if((M.losa==='Y')!==isX)w=0.5;
+  out.wtrib=w;out.wd=M.cm*w;out.wl=M.cv*w;out.luces=(isX?LX:LY).map(v=>v.toFixed(2)).join(', ');out.ejes=isX?X.map((_,i)=>i+1).join(','):Y.map((_,j)=>letter(j)).join(',');
+  out.nombre=`VIGA Eje ${isX?letter(SEL.j):SEL.i+1} (${(M.vb/100).toFixed(2)}x${(M.vh/100).toFixed(2)}) – Nivel ${SEL.k}`;out.cw=isX?M.cb:M.ch;
+ }else{
+  const ax=halfX(SEL.i),ay=halfY(SEL.j),At=ax*ay;const nf=pisos-SEL.k+1;const ppv=2.4*M.vb*M.vh/1e4*(ax+ay);const ppc=2.4*M.cb*M.ch/1e4*M.hp;
+  out.At=At;out.pd=nf*(M.cm*At+ppv+ppc);out.pl=nf*M.cv*At;out.nf=nf;out.nombre=`Columna (${SEL.i+1}-${letter(SEL.j)}) – Piso ${SEL.k}`;
+ }
+ return out;
+}
+
+/* ============================================================
+   VIGAS — análisis continuo (tres momentos) + envolvente + diseño
+   ============================================================ */
+function supportM(L,w,fixL,fixR){const n=L.length,N=n+1;const A=Array.from({length:N},()=>Array(N).fill(0)),B=Array(N).fill(0);
+ if(fixL){A[0][0]=2*L[0];A[0][1]=L[0];B[0]=-w[0]*L[0]**3/4}else A[0][0]=1;
+ for(let i=1;i<n;i++){A[i][i-1]=L[i-1];A[i][i]=2*(L[i-1]+L[i]);A[i][i+1]=L[i];B[i]=-(w[i-1]*L[i-1]**3+w[i]*L[i]**3)/4}
+ if(fixR){A[n][n-1]=L[n-1];A[n][n]=2*L[n-1];B[n]=-w[n-1]*L[n-1]**3/4}else A[n][n]=1;
+ return gauss(A,B)}
+function computeBeam(){
+ const V=S.viga,N=NORMAS[S.norma],fc=S.fc,fy=S.fy;const ETB=V.etabs||null;const L=ETB?ETB.spans.map(q=>q.L):parseList(V.luces),n=L.length;const msgs=[];
+ if(!n||V.b<=0||V.h<=0)return{err:'Ingrese luces y dimensiones válidas.'};
+ const pp=V.pp?2.4*V.b*V.h/1e4:0;const wd=expand(V.wd,n).map(w=>w+pp),wl=expand(V.wl,n);
+ const fixL=V.izq==='emp',fixR=V.der==='emp';const MD=supportM(L,wd,fixL,fixR);const ML=L.map((_,j)=>supportM(L,L.map((_,k)=>k===j?wl[k]:0),fixL,fixR));
+ const NS=48,Ms=+V.ms||0;const dbe=dbar(V.est),dbs=dbar(V.sup),dbi=dbar(V.inf),Abs=Abar(V.sup),Abi=Abar(V.inf);
+ const dS=V.h-V.rec-dbe-dbs/2,dI=V.h-V.rec-dbe-dbi/2,b=V.b;
+ const spans=[];
+ for(let k=0;k<n;k++){const Lk=L[k],pts=[];
+  for(let i=0;i<=NS;i++){const x=i/NS*Lk;const mF=(w,Mi,Mj)=>w*x*(Lk-x)/2+Mi*(1-x/Lk)+Mj*x/Lk,vF=(w,Mi,Mj)=>w*(Lk/2-x)+(Mj-Mi)/Lk;
+   let md=mF(wd[k],MD[k],MD[k+1]),vd=vF(wd[k],MD[k],MD[k+1]);let mlp=0,mln=0,vlp=0,vln=0;
+   for(let j=0;j<n;j++){const w=j===k?wl[k]:0;const m=mF(w,ML[j][k],ML[j][k+1]),v=vF(w,ML[j][k],ML[j][k+1]);if(m>0)mlp+=m;else mln+=m;if(v>0)vlp+=v;else vln+=v}
+   let me=Ms*(2*x/Lk-1),ve=2*Ms/Lk;if(ETB){const q=ETB.spans[k];md=etIp(q.D,x,1);vd=etIp(q.D,x,2);mlp=mln=etIp(q.LL,x,1);vlp=vln=etIp(q.LL,x,2);me=etIp(q.E,x,1);ve=etIp(q.E,x,2)}let Mx=-1e9,Mn=1e9,Vx=-1e9,Vn=1e9;
+   for(const c of N.combos){Mx=Math.max(Mx,c.d*md+c.l*mlp+c.e*me);Mn=Math.min(Mn,c.d*md+c.l*mln+c.e*me);Vx=Math.max(Vx,c.d*vd+c.l*vlp+c.e*ve);Vn=Math.min(Vn,c.d*vd+c.l*vln+c.e*ve)}
+   if(ETB&&ETB.spans[k].K&&Object.keys(ETB.spans[k].K).length){Mx=-1e9;Mn=1e9;Vx=-1e9;Vn=1e9;for(const a of Object.values(ETB.spans[k].K)){const m=etIp(a,x,1),v=etIp(a,x,2);Mx=Math.max(Mx,m);Mn=Math.min(Mn,m);Vx=Math.max(Vx,v);Vn=Math.min(Vn,v)}}
+   pts.push({x,Mmax:Mx,Mmin:Mn,Vmax:Vx,Vmin:Vn,MD:md,ML:ETB?mlp:mlp+mln,VG:1.25*(vd+(ETB?vlp:vlp+vln)),VE:Math.abs(ve)})}
+  spans.push({L:Lk,pts,wd:wd[k],wl:wl[k]})}
+ // momentos de diseño
+ const nodes=[];for(let i=0;i<=n;i++){const a=i>0?spans[i-1].pts[NS]:null,c=i<n?spans[i].pts[0]:null;const Mneg=Math.max(0,-(Math.min(a?a.Mmin:1e9,c?c.Mmin:1e9)));const Mpf=Math.max(0,a?a.Mmax:0,c?c.Mmax:0);nodes.push({Mneg,Mpf})}
+ const AsminS=asMinCoef(N,fc,fy)*b*dS,AsminI=asMinCoef(N,fc,fy)*b*dI,AsmaxS=asMaxBeam(b,dS,fc,fy),AsmaxI=asMaxBeam(b,dI,fc,fy);
+ let fail=false;
+ nodes.forEach((nd,i)=>{nd.As=asReq(nd.Mneg,b,dS,fc,fy);if(isNaN(nd.As)){fail=true;msgs.push(['bad',`Apoyo ${i+1}: la sección no resiste Mu⁻ = ${fx(nd.Mneg)} t·m. Aumente la sección.`])}else if(nd.As>AsmaxS)msgs.push(['warn',`Apoyo ${i+1}: As = ${fx(nd.As)} cm² > As,máx = ${fx(AsmaxS)} cm² → aumentar peralte o usar doble refuerzo.`]);
+  nd.Ad=nd.Mneg>0?Math.max(nd.As||0,AsminS):0;nd.AsPf=asReq(nd.Mpf,b,dI,fc,fy)||0;if(V.sism)nd.AsPf=Math.max(nd.AsPf,nd.Ad*N.faceRatio)});
+ spans.forEach((sp,k)=>{sp.Mpos=Math.max(0,...sp.pts.map(p=>p.Mmax));sp.xMpos=sp.pts.reduce((a,p)=>p.Mmax>a.Mmax?p:a,sp.pts[0]).x;sp.As=asReq(sp.Mpos,b,dI,fc,fy);
+  if(isNaN(sp.As)){fail=true;msgs.push(['bad',`Tramo ${k+1}: la sección no resiste Mu⁺ = ${fx(sp.Mpos)} t·m.`])}else if(sp.As>AsmaxI)msgs.push(['warn',`Tramo ${k+1}: As⁺ excede As,máx (${fx(AsmaxI)} cm²).`]);sp.Ad=Math.max(sp.As||0,AsminI)});
+ const maxT=Math.max(...nodes.map(nd=>nd.Ad));
+ const nct=Math.max(2,Math.ceil((Math.max(AsminS,V.sism?maxT/4:0))/Abs-1e-9));
+ const ncb=Math.max(2,Math.ceil(Math.max(AsminI,V.sism?maxT/4:0,...nodes.map(nd=>nd.AsPf))/Abi-1e-9));
+ const McT=phiMn(nct*Abs,b,dS,fc,fy),McB=phiMn(ncb*Abi,b,dI,fc,fy);
+ const extT=Math.max(dS,12*dbs),extB=Math.max(dI,12*dbi);
+ const ldOf=(db,top)=>Math.max(30,fy*(top?1.3:1)/((db<=1.92?8.2:6.6)*Math.sqrt(fc))*db);const ldT=ldOf(dbs,true),ldB=ldOf(dbi,false),ldh=Math.max(8*dbs,15,fy*dbs/(17.2*Math.sqrt(fc)));
+ if(V.cw-V.rec-2<ldh)msgs.push(['warn',`Anclaje: el gancho del Ø${V.sup} necesita ldh = ${fx(ldh,1)} cm y el apoyo extremo mide ${V.cw} cm → usar barra de menor diámetro o columna más ancha.`]);
+ nodes.forEach((nd,i)=>{nd.nb=nd.Mneg>0?Math.max(0,Math.ceil(nd.Ad/Abs-1e-9)-nct):0;nd.eL=0;nd.eR=0;
+  if(nd.nb>0){if(i>0){const sp=spans[i-1];let e=0;for(let q=NS;q>=0;q--){if(sp.pts[q].Mmin<-McT)e=sp.L-sp.pts[q].x;else break}nd.eL=Math.min(sp.L*100,r5up(e*100+extT))}
+   if(i<n){const sp=spans[i];let e=0;for(let q=0;q<=NS;q++){if(sp.pts[q].Mmin<-McT)e=sp.pts[q].x;else break}nd.eR=Math.min(sp.L*100,r5up(e*100+extT))}}
+  if(nd.nb>0){const mn=r5up(V.cw/2+ldT);if(i>0)nd.eL=Math.min(spans[i-1].L*100,Math.max(nd.eL,mn));if(i<n)nd.eR=Math.min(spans[i].L*100,Math.max(nd.eR,mn))}
+  nd.nTot=nct+nd.nb;nd.phiMn=phiMn(nd.nTot*Abs,b,dS,fc,fy);if(nd.nTot>perLayer(b,V.rec+dbe,dbs))msgs.push(['warn',`Apoyo ${i+1}: ${nd.nTot} barras no entran en una capa (b=${b} cm) → se requieren 2 capas.`])});
+ spans.forEach((sp,k)=>{const nL=nodes[k],nR=nodes[k+1];sp.nb=Math.max(0,Math.ceil(sp.Ad/Abi-1e-9)-ncb);sp.ba=0;sp.bb=0;
+  if(sp.nb>0){const ex=sp.pts.filter(p=>p.Mmax>McB);const xa=ex.length?Math.min(...ex.map(p=>p.x)):sp.xMpos,xb=ex.length?Math.max(...ex.map(p=>p.x)):sp.xMpos;sp.ba=Math.max(0,r5up(xa*100-extB)-5);sp.bb=Math.min(sp.L*100,xb*100+extB);sp.bb=Math.min(sp.L*100,sp.ba+r5up(sp.bb-sp.ba))}
+  sp.nTot=ncb+sp.nb;sp.phiMn=phiMn(sp.nTot*Abi,b,dI,fc,fy);if(sp.nTot>perLayer(b,V.rec+dbe,dbi))msgs.push(['warn',`Tramo ${k+1}: ${sp.nTot} barras inferiores requieren 2 capas.`]);
+  // corte
+  const d=Math.min(dS,dI);const vAt=x=>{const t=Math.min(NS,Math.max(0,x/sp.L*NS));const i=Math.min(NS-1,Math.floor(t)),f=t-i;const p=sp.pts[i],q=sp.pts[i+1];const a=Math.max(Math.abs(p.Vmax),Math.abs(p.Vmin)),c=Math.max(Math.abs(q.Vmax),Math.abs(q.Vmin));return a+(c-a)*f};
+  const xf=(V.cw/2+d)/100;const Vu0=Math.max(vAt(xf),vAt(sp.L-xf))*1000;const Vc=0.53*Math.sqrt(fc)*b*d;const Av=2*Abar(V.est);const VsMax=2.1*Math.sqrt(fc)*b*d;
+  let Vcap=0,vc0=false;
+  if(V.sism){const amp=S.sis==='P'?1.25:1,ln=Math.max(0.5,sp.L-V.cw/100),mn=(nb,Ab,dd)=>phiMn(nb*Ab,b,dd,fc,amp*fy)/0.9;const MtL=mn(nL.nTot,Abs,dS),MtR=mn(nR.nTot,Abs,dS),Mb=mn(ncb,Abi,dI);
+   const at=(x,key)=>Math.abs(sp.pts[Math.round(Math.min(1,Math.max(0,x/sp.L))*NS)][key]);const xc=V.cw/200,Vg=Math.max(at(xc,'VG'),at(sp.L-xc,'VG')),Ve=Math.max(at(xc,'VE'),at(sp.L-xc,'VE'));
+   const Vmn=Math.max(MtL+Mb,MtR+Mb)/ln+Vg;Vcap=(S.sis==='P'?Vmn:Math.min(Vmn,(ETB&&!(ETB.spans[k].E||[]).length)?Infinity:Vg+2.5*Ve))*1000;vc0=S.sis==='P'&&(Vmn-Vg)>=0.5*Vmn}
+  const Vu=Math.max(Vu0,Vcap);const Vs=Vu/N.phiV-Vc;
+  const sreq=Vs>0?Av*fy*d/Vs:Infinity;const smax=Vs>1.1*Math.sqrt(fc)*b*d?Math.min(d/4,30):Math.min(d/2,60);const savm=Av*fy/(Math.max(0.2*Math.sqrt(fc),3.5)*b);const sreq0=vc0?Av*fy*d/(Vu/N.phiV):sreq;
+  let s=r25dn(Math.min(sreq,smax,savm));const est={Vu:Vu/1000,Vu0:Vu0/1000,Vcap:Vcap/1000,vc0,Vc:Vc/1000,phiVc:N.phiV*Vc/1000,Vs:Math.max(0,Vs)/1000,sreq,smax,savm,d,Av,ok:(vc0?Vu/N.phiV:Vs)<=VsMax};
+  if(!est.ok){fail=true;msgs.push(['bad',`Tramo ${k+1}: Vs = ${fx(Vs/1000)} t > Vs,máx = ${fx(VsMax/1000)} t → aumentar sección.`])}
+  est.s0=N.s0;
+  if(V.sism){est.Lc=2*V.h;const dbmin=Math.min(dbs,dbi);est.sc=r25dn(Math.min(d/4,S.norma==='E060'?10*dbmin:6*dbmin,S.norma==='E060'?24*dbe:15,30,sreq0));if(S.norma==='E060')est.sc=Math.max(est.sc,5);est.nc=Math.max(1,Math.ceil((est.Lc-est.s0)/est.sc-1e-9));s=Math.min(s,r25dn(d/2));est.s=s;
+   est.txt=`□Ø${V.est}: 1@${sfmt(est.s0)}, ${est.nc}@${sfmt(est.sc)}, Rto@${sfmt(s)} c/ext.`}
+  else{est.s=s;est.txt=`□Ø${V.est}: 1@${sfmt(est.s0)}, Rto@${sfmt(s)} c/ext.`}
+  sp.est=est;
+  const hmin=(n===1?sp.L/16:(k===0||k===n-1)?sp.L/18.5:sp.L/21)*100;sp.hmin=hmin;if(V.h<hmin)msgs.push(['warn',`Tramo ${k+1}: h = ${V.h} cm < h,mín = ${fx(hmin,1)} cm (ver deflexiones calculadas).`]);
+  {const Ec=15000*Math.sqrt(fc),nm=2e6/Ec,Ig=b*V.h**3/12,Mcr=2*Math.sqrt(fc)*Ig/(V.h/2)/1e5,Lc=sp.L*100;
+   const icr=(As,dd)=>{const a=nm*As,x=(-a+Math.sqrt(a*a+2*b*a*dd))/b;return b*x**3/3+a*(dd-x)**2};
+   const ie=(Ma,As,dd)=>{Ma=Math.abs(Ma);if(Ma<=Mcr||As<=0)return Ig;const r=(Mcr/Ma)**3;return Math.min(Ig,r*Ig+(1-r)*icr(As,dd))};
+   const p0=sp.pts[0],pm=sp.pts[NS/2],p1=sp.pts[NS];
+   const dl=f=>{const m0=f(p0),mm=f(pm),m1=f(p1);const Ie=0.7*ie(mm,sp.nTot*Abi,dI)+0.15*(ie(m0,nL.nTot*Abs,dS)+ie(m1,nR.nTot*Abs,dS));return 5*Lc*Lc/(48*Ec*Ie)*(mm+0.1*(m0+m1))*1e5};
+   const dD=dl(q=>q.MD),dLv=dl(q=>q.MD+q.ML)-dD,lam=2/(1+50*nct*Abs/(b*dI)),dLT=lam*(dD+0.25*dLv)+dLv;
+   sp.defl={dD,dL:dLv,dLT,lam,limL:Lc/360,limT:Lc/480,ok:dLv<=Lc/360+1e-9&&dLT<=Lc/480+1e-9};
+   if(!sp.defl.ok)msgs.push(['warn',`Tramo ${k+1}: deflexión excede el límite (CV ${fx(dLv)} cm vs L/360 = ${fx(Lc/360)}; diferida+CV ${fx(dLT)} cm vs L/480 = ${fx(Lc/480)}) → aumentar peralte.`]);
+   const dc=V.rec+dbe+dbi/2,fs=0.6*fy;if(S.norma==='E060'){const Z=fs*Math.cbrt(dc*2*dc*b/sp.nTot);sp.crack={txt:`Z = ${fx(Z,0)} ≤ 26 500 kg/cm`,ok:Z<=26500}}
+   else{const sb=sp.nTot>1?(b-2*(V.rec+dbe)-dbi)/(sp.nTot-1):0,sm=Math.min(38*2800/fs-2.5*(V.rec+dbe),30*2800/fs);sp.crack={txt:`s = ${fx(sb,1)} ≤ ${fx(sm,1)} cm`,ok:sb<=sm}}
+   if(!sp.crack.ok)msgs.push(['warn',`Tramo ${k+1}: control de fisuración no cumple (${sp.crack.txt.replace('≤','>')}) → usar más barras de menor diámetro.`])}
+ });
+ if(!msgs.length)msgs.push(['ok','Todas las secciones cumplen por flexión y corte.']);
+ return{etb:ETB,V,L,n,spans,nodes,nct,ncb,McT,McB,dS,dI,AsminS,AsminI,AsmaxS,AsmaxI,pp,wd,wl,msgs,fail,N,fc,fy,extT,extB,ldT,ldB,ldh};
+}
+function beamElevation(B){
+ const V=B.V,ve=2.5,H=V.h*ve,cw=V.cw;const X=[0];B.L.forEach(l=>X.push(X[X.length-1]+l*100));const Lt=X[X.length-1];const th=Math.max(10,Lt/90);
+ const D=new Dw();const ejes=String(V.ejes||'').split(/[,;\s]+/).filter(Boolean);
+ const dbe=dbar(V.est),dbs=dbar(V.sup),dbi=dbar(V.inf);const cvs=(V.rec+dbe+dbs/2)*ve,cvi=(V.rec+dbe+dbi/2)*ve;
+ X.forEach((x,i)=>{D.rect(x-cw/2,-110,cw,H+220,'C',{f:'#e2e8f0',op:1});D.line(x,-150,x,H+150,'A',{dash:'14 6 3 6'});D.circ(x,H+150+th*1.1,th*1.1,'A',{c:'#475569'});D.text(x,H+150+th*0.75,ejes[i]||String(i+1),th,'T',{b:1})});
+ D.line(X[0]-cw/2,H,Lt+cw/2,H,'C',{w:1.6});for(let i=0;i<B.n;i++)D.line(X[i]+cw/2,0,X[i+1]-cw/2,0,'C',{w:1.6});
+ const hk=12*dbs*ve*0.6;
+ // acero superior corrido
+ D.line(X[0]-cw/2+V.rec,H-cvs,Lt+cw/2-V.rec,H-cvs,'S',{w:2.2});D.line(X[0]-cw/2+V.rec,H-cvs,X[0]-cw/2+V.rec,H-cvs-hk,'S',{w:2.2});D.line(Lt+cw/2-V.rec,H-cvs,Lt+cw/2-V.rec,H-cvs-hk,'S',{w:2.2});
+ D.line(X[0]-cw/2+V.rec,cvi,Lt+cw/2-V.rec,cvi,'S',{w:2.2});D.line(X[0]-cw/2+V.rec,cvi,X[0]-cw/2+V.rec,cvi+hk,'S',{w:2.2});D.line(Lt+cw/2-V.rec,cvi,Lt+cw/2-V.rec,cvi+hk,'S',{w:2.2});
+ for(let k=0;k<B.n;k++){const xm=(X[k]+X[k+1])/2;D.text(xm,H+th*0.5,`${barTxt(B.nct,V.sup)} (corrido)`,th*.85,'S');D.text(xm,-th*1.4,`${barTxt(B.ncb,V.inf)} (corrido)`,th*.85,'S')}
+ // bastones superiores
+ const off=7*ve;
+ B.nodes.forEach((nd,i)=>{if(!nd.nb)return;let xa=X[i]-nd.eL,xb=X[i]+nd.eR;const y=H-cvs-off;if(i===0)xa=X[0]-cw/2+V.rec+6;if(i===B.n)xb=Lt+cw/2-V.rec-6;
+  D.line(xa,y,xb,y,'S',{w:2});if(i===0||i===B.n){const xe=i===0?xa:xb;D.line(xe,y,xe,y-hk,'S',{w:2})}
+  D.text((xa+xb)/2,y-th*1.1,`${barTxt(nd.nb,V.sup)} L=${((xb-xa)/100).toFixed(2)}`,th*.8,'S');
+  if(i>0)D.dimH(X[i]-nd.eL,X[i],H+55,(nd.eL/100).toFixed(2),th*.75);if(i<B.n)D.dimH(X[i],X[i]+nd.eR,H+55,(nd.eR/100).toFixed(2),th*.75)});
+ B.spans.forEach((sp,k)=>{if(!sp.nb)return;const xa=X[k]+sp.ba,xb=X[k]+sp.bb,y=cvi+off;D.line(xa,y,xb,y,'S',{w:2});D.text((xa+xb)/2,y+th*.45,`${barTxt(sp.nb,V.inf)} L=${((xb-xa)/100).toFixed(2)}`,th*.8,'S');
+  D.dimH(X[k],xa,-55,(sp.ba/100).toFixed(2),th*.75)});
+ // estribos
+ B.spans.forEach((sp,k)=>{const e=sp.est;const f0=X[k]+cw/2,f1=X[k+1]-cw/2,ln=f1-f0;const pos=[];
+  const zone=(start,dir)=>{let p=e.s0;pos.push(start+dir*p);if(V.sism){for(let q=0;q<e.nc;q++){p+=e.sc;if(p>ln/2)break;pos.push(start+dir*p)}}return p};
+  const pa=zone(f0,1),pb=zone(f1,-1);let x=f0+pa+e.s;while(x<f1-pb-e.s*0.5){pos.push(x);x+=e.s}
+  pos.forEach(px=>D.line(px,cvi-dbi*ve,px,H-cvs+dbs*ve,'E',{w:.8}));
+  D.text((f0+f1)/2,-th*3.1,e.txt,th*.85,'E');
+  D.dimH(X[k],X[k+1],-110-th*2.2,(sp.L).toFixed(2),th);
+  // cortes
+  [[0.13,'a'],[0.5,'b'],[0.87,'c']].forEach(([r],q)=>{const cx=X[k]+sp.L*100*r,id=k*3+q+1;D.line(cx,-30,cx,H+30,'D',{dash:'4 3'});D.text(cx+th*.4,H+36,String(id),th*.8,'D',{a:'start'});D.text(cx+th*.4,-30-th*.9,String(id),th*.8,'D',{a:'start'})});
+ });
+ D.text(X[0]-cw/2,H+150+th*3.4,`${V.nombre}   —   Esc. vertical ×${ve}`,th*1.15,'T',{a:'start',b:1});
+ return D;
+}
+function beamSectionsData(B){const V=B.V,secs=[];B.spans.forEach((sp,k)=>{const nL=B.nodes[k],nR=B.nodes[k+1];
+ const L=sp.L*100;const topAt=(nd,x,side)=>B.nct+((side==='L'?(nd.eR>=x):(nd.eL>=L-x))?nd.nb:0);const botAt=x=>B.ncb+((sp.nb&&x>=sp.ba&&x<=sp.bb)?sp.nb:0);
+ [0.13,0.5,0.87].forEach((r,q)=>{const x=L*r;const top=q===0?topAt(nL,x,'L'):q===2?topAt(nR,x,'R'):Math.max(B.nct+((nL.eR>=x)?nL.nb:0),B.nct+((nR.eL>=L-x)?nR.nb:0));secs.push({id:k*3+q+1,top,bot:botAt(x)})})});return secs}
+function placeBars(n,b,cov,dbl){const per=perLayer(b,cov,dbl);const rows=[];let rem=n;while(rem>0){const m=Math.min(per,rem);rows.push(m);rem-=m}return rows.map((m,ri)=>{const xs=m===1?[0]:Array.from({length:m},(_,i)=>-(b/2-cov-dbl/2)+i*(b-2*cov-dbl)/(m-1));return{xs,dy:ri*(dbl+2.5)}})}
+function drawBeamSection(V,top,bot,label){const D=new Dw();const b=V.b,h=V.h,dbe=dbar(V.est),cov=V.rec+dbe;
+ D.rect(-b/2,0,b,h,'C',{f:'#f1f5f9'});D.rect(-b/2+V.rec,V.rec,b-2*V.rec,h-2*V.rec,'E',{w:1.4});D.line(-b/2+V.rec,h-V.rec-4,-b/2+V.rec+5,h-V.rec-9,'E');D.line(-b/2+V.rec+4,h-V.rec,-b/2+V.rec+9,h-V.rec-5,'E');
+ const ds=dbar(V.sup),di=dbar(V.inf);placeBars(top,b,cov,ds).forEach(r=>r.xs.forEach(x=>D.circ(x,h-cov-ds/2-r.dy,ds/2,'S',{f:'#c0392b'})));
+ placeBars(bot,b,cov,di).forEach(r=>r.xs.forEach(x=>D.circ(x,cov+di/2+r.dy,di/2,'S',{f:'#c0392b'})));
+ const th=Math.max(4.2,b/6.5);D.text(0,h+th*.6,barTxt(top,V.sup),th,'S');D.text(0,-th*1.3,barTxt(bot,V.inf),th,'S');D.text(0,-th*2.9,label,th*1.05,'T',{b:1});D.text(0,-th*4.3,`${(b/100).toFixed(2)} x ${(h/100).toFixed(2)}`,th*.9,'D');return D}
+function beamSections(B){const secs=beamSectionsData(B);const D=new Dw();const gap=B.V.b+48;secs.forEach((s,i)=>D.add(drawBeamSection(B.V,s.top,s.bot,`Corte ${s.id}-${s.id}`),i*gap,0));return D}
+function beamDiagram(B,kind){const X=[0];B.L.forEach(l=>X.push(X[X.length-1]+l*100));const Lt=X[X.length-1];const D=new Dw();const th=Math.max(12,Lt/70);
+ const isM=kind==='M';const vals=B.spans.flatMap(sp=>sp.pts.flatMap(p=>isM?[p.Mmax,p.Mmin]:[p.Vmax,p.Vmin]));const mx=Math.max(1e-6,...vals.map(Math.abs));const k=(Lt/7)/mx;const sg=isM?-1:1;
+ D.line(0,0,Lt,0,'C',{w:1.4});X.forEach((x,i)=>{D.line(x,-Lt/7-th*2,x,Lt/7+th*2,'A',{dash:'10 5'})});
+ B.spans.forEach((sp,ki)=>{const pm=sp.pts.map(p=>[X[ki]+p.x*100,sg*(isM?p.Mmax:p.Vmax)*k]),pn=sp.pts.map(p=>[X[ki]+p.x*100,sg*(isM?p.Mmin:p.Vmin)*k]);
+  D.poly([[X[ki],0],...pm,[X[ki+1],0]],'P',{closed:1,f:'#ef4444',op:.18});D.poly(pm,'P',{w:1.6});D.poly([[X[ki],0],...pn,[X[ki+1],0]],'N',{closed:1,f:'#3b82f6',op:.18});D.poly(pn,'N',{w:1.6});
+  if(isM){const pk=sp.pts.reduce((a,p)=>p.Mmax>a.Mmax?p:a);D.text(X[ki]+pk.x*100,-pk.Mmax*k-th*1.1,fx(pk.Mmax),th*.85,'P',{b:1});
+   const a=sp.pts[0],c=sp.pts[sp.pts.length-1];D.text(X[ki]+th*2.2,-a.Mmin*k+th*.4,fx(a.Mmin),th*.8,'N',{b:1});D.text(X[ki+1]-th*2.2,-c.Mmin*k+th*.4,fx(c.Mmin),th*.8,'N',{b:1})}
+  else{const a=sp.pts[0],c=sp.pts[sp.pts.length-1];D.text(X[ki]+th*2.2,a.Vmax*k+th*.5,fx(a.Vmax),th*.8,'P',{b:1});D.text(X[ki+1]-th*2.2,c.Vmin*k-th*1.1,fx(c.Vmin),th*.8,'N',{b:1})}});
+ D.text(0,Lt/7+th*2.6,isM?'Envolvente de momentos Mu (t·m) — (+) abajo / (−) arriba':'Envolvente de cortante Vu (t)',th,'T',{a:'start',b:1});return D}
+
+/* ============================================================
+   COLUMNAS — superficie de interacción biaxial por compatibilidad
+   ============================================================ */
+function colBars(C){const dbe=dbar(C.est),dc=dbar(C.dc),dx=dbar(C.dx),dy=dbar(C.dy);const cv=C.rec+dbe;const bars=[];const xc=C.b/2-cv-dc/2,yc=C.h/2-cv-dc/2;
+ [[-1,-1],[1,-1],[1,1],[-1,1]].forEach(([a,b])=>bars.push({x:a*xc,y:b*yc,A:Abar(C.dc),d:dc,t:'c'}));
+ const yx=C.h/2-cv-dx/2;for(let k=1;k<=C.nx;k++){const x=-xc+2*xc*k/(C.nx+1);bars.push({x,y:yx,A:Abar(C.dx),d:dx,t:'x',k});bars.push({x,y:-yx,A:Abar(C.dx),d:dx,t:'x',k})}
+ const xy=C.b/2-cv-dy/2;for(let k=1;k<=C.ny;k++){const y=-yc+2*yc*k/(C.ny+1);bars.push({x:xy,y,A:Abar(C.dy),d:dy,t:'y',k});bars.push({x:-xy,y,A:Abar(C.dy),d:dy,t:'y',k})}
+ return bars}
+function clipRect(b,h,nx,ny,t0){let P=[[-b/2,-h/2],[b/2,-h/2],[b/2,h/2],[-b/2,h/2]];const out=[];const t=p=>p[0]*nx+p[1]*ny-t0;
+ for(let i=0;i<P.length;i++){const A=P[i],B=P[(i+1)%P.length];const ta=t(A),tb=t(B);if(ta>=0)out.push(A);if((ta>=0)!==(tb>=0)){const f=ta/(ta-tb);out.push([A[0]+f*(B[0]-A[0]),A[1]+f*(B[1]-A[1])])}}
+ if(out.length<3)return{A:0,cx:0,cy:0};let A=0,cx=0,cy=0;for(let i=0;i<out.length;i++){const p=out[i],q=out[(i+1)%out.length];const cr=p[0]*q[1]-q[0]*p[1];A+=cr;cx+=(p[0]+q[0])*cr;cy+=(p[1]+q[1])*cr}A/=2;if(Math.abs(A)<1e-9)return{A:0,cx:0,cy:0};return{A:Math.abs(A),cx:cx/(6*A),cy:cy/(6*A)}}
+const tieIdx=n=>{const r=[];for(let k=1;k<=n;k++){if(n%2){if((k-(n+1)/2)%2===0)r.push(k)}else if((k<=n/2&&k%2===1)||(k>n/2&&(n+1-k)%2===1))r.push(k)}return r};
+function colSurface(C,bars,fc,fy,phiC){const Es=2e6,ecu=.003,ey=fy/Es,b1=beta1(fc),b=C.b,h=C.h,Ag=b*h,Ast=bars.reduce((s,q)=>s+q.A,0);const P0=0.85*fc*(Ag-Ast)+fy*Ast;const cap=phiC*0.80*P0;
+ const curves=[];const corners=[[-b/2,-h/2],[b/2,-h/2],[b/2,h/2],[-b/2,h/2]];
+ for(let th=0;th<360;th+=5){const r=th*Math.PI/180,nx=Math.cos(r),ny=Math.sin(r);const ts=corners.map(p=>p[0]*nx+p[1]*ny);const tmax=Math.max(...ts),tmin=Math.min(...ts),Dd=tmax-tmin;const dt=tmax-Math.min(...bars.map(q=>q.x*nx+q.y*ny));
+  const pts=[];let PT=0,MxT=0,MyT=0;bars.forEach(q=>{PT-=fy*q.A;MxT-=fy*q.A*q.y;MyT-=fy*q.A*q.x});pts.push({c:0,P:PT,Mx:MxT,My:MyT,phi:.9});
+  for(let i=0;i<=70;i++){const c=Dd*Math.pow(10,-1.6+i*(2.3/70));const a=Math.min(b1*c,Dd);const t0=tmax-a;const cl=clipRect(b,h,nx,ny,t0);let P=0.85*fc*cl.A,Mx=P*cl.cy,My=P*cl.cx;
+   for(const q of bars){const tq=q.x*nx+q.y*ny;const e=ecu*(tq-(tmax-c))/c;let fs=Math.max(-fy,Math.min(fy,Es*e));if(tq>=t0)fs-=0.85*fc;const F=fs*q.A;P+=F;Mx+=F*q.y;My+=F*q.x}
+   const et=ecu*(dt-c)/c;const phi=et<=ey?phiC:et>=ey+0.003?0.9:phiC+(0.9-phiC)*(et-ey)/0.003;pts.push({c,P,Mx,My,phi})}
+  pts.push({c:1e9,P:P0,Mx:0,My:0,phi:phiC});
+  pts.forEach(p=>{p.Pd=Math.min(p.phi*p.P,cap)/1000;p.Mxd=p.phi*p.Mx/1e5;p.Myd=p.phi*p.My/1e5;p.Pt=p.P/1000;p.Mxt=p.Mx/1e5;p.Myt=p.My/1e5});
+  curves.push({th,pts})}
+ return{curves,P0:P0/1000,cap:cap/1000,PtD:-0.9*fy*Ast/1000,Ast,Ag}}
+function contourAt(sf,P){const poly=[];for(const cu of sf.curves){const p=cu.pts;let got=null;for(let i=0;i<p.length-1;i++){const a=p[i],b=p[i+1];if((a.Pd-P)*(b.Pd-P)<=0&&a.Pd!==b.Pd){const f=(P-a.Pd)/(b.Pd-a.Pd);got=[a.Mxd+f*(b.Mxd-a.Mxd),a.Myd+f*(b.Myd-a.Myd)];break}}if(got)poly.push(got)}return poly.length>2?poly:null}
+function rayHit(poly,ux,uy){let best=0;for(let i=0;i<poly.length;i++){const p=poly[i],q=poly[(i+1)%poly.length];const ex=q[0]-p[0],ey=q[1]-p[1];const den=ux*(-ey)-uy*(-ex);if(Math.abs(den)<1e-12)continue;const r=(p[0]*(-ey)-p[1]*(-ex))/den;const s=(ux*p[1]-uy*p[0])/den;if(r>0&&s>=-1e-9&&s<=1+1e-9)best=Math.max(best,r)}return best}
+function colCombos(cs,N){if(cs.K&&cs.K.length){const D=cs.D||{},L=cs.L||{},vs=Math.max(Math.abs(+(cs.SX||{}).v||0),Math.abs(+(cs.SY||{}).v||0)),vg=1.25*(Math.abs(+D.v||0)+Math.abs(+L.v||0));return cs.K.map(k=>({n:k.n,gd:null,P:k.P,Mx:k.mx,My:k.my,V:Math.abs(k.v),V25:vs>0?vg+2.5*vs:Infinity}))}
+ const out=[];const D=cs.D,L=cs.L;for(const c of N.combos){const dirs=c.e?['SX','SY']:[null];for(const dr of dirs){const E=dr?cs[dr]:{p:0,mx:0,my:0,v:0};const f=k=>c.d*(+D[k]||0)+c.l*(+L[k]||0)+c.e*(+E[k]||0);const vg=Math.abs(c.d*(+D.v||0)+c.l*(+L.v||0));out.push({n:c.n.replace('{E}',dr||''),gd:c.d,P:f('p'),Mx:f('mx'),My:f('my'),V:Math.abs(f('v')),V25:vg+2.5*Math.abs(c.e*(+E.v||0))})}}return out}
+function dcrOf(sf,cb){const Mu=Math.hypot(cb.Mx,cb.My);if(cb.P>sf.cap)return cb.P/sf.cap;if(cb.P<sf.PtD)return cb.P/sf.PtD;if(Mu<1e-6)return cb.P>=0?cb.P/sf.cap:cb.P/sf.PtD;const poly=contourAt(sf,cb.P);if(!poly)return 9;const r=rayHit(poly,cb.Mx/Mu,cb.My/Mu);return r>0?Mu/r:9}
+function colSlender(C,combos,cs,fc){const Ec=15000*Math.sqrt(fc),lu=C.hn*100,lim=S.sis==='P'?22:34,out={lim};const PD=Math.max(0,+cs.D.p||0);
+ [['x',C.h,C.b,'Mx'],['y',C.b,C.h,'My']].forEach(([ax,dim,wid,key])=>{const kl=lu/(0.3*dim),o=out[ax]={kl,slender:kl>lim,dmax:1};if(!o.slender)return;const Ig=wid*dim**3/12;
+  combos.forEach(cb=>{if(cb.P<=0)return;const bd=cb.gd!=null?Math.min(1,Math.max(0,cb.gd*PD/cb.P)):(PD>0?Math.min(1,1.25*PD/cb.P):0.6),Pc=Math.PI**2*0.4*Ec*Ig/(1+bd)/(lu*lu)/1000,den=1-cb.P/(0.75*Pc);if(den<=0.05){cb.unst=true;o.dmax=Infinity;return}
+   const dl=Math.max(1,1/den),Mmin=cb.P*(1.5+0.03*dim)/100,m=cb[key];cb[key]=(m<0?-1:1)*dl*Math.max(Math.abs(m),Mmin);o.dmax=Math.max(o.dmax,dl)})});return out}
+function colDesign(C,cs,N,fc,fy){const msgs=[];const bars=colBars(C);const sf=colSurface(C,bars,fc,fy,N.phiC);const rho=sf.Ast/sf.Ag;
+ if(rho<0.01)msgs.push(['warn',`Cuantía ρ = ${(rho*100).toFixed(2)} % < 1 % mínimo.`]);if(rho>0.06)msgs.push(['bad',`Cuantía ρ = ${(rho*100).toFixed(2)} % > 6 % máximo (sismorresistente).`]);
+ const dbe=dbar(C.est),cv=C.rec+dbe;const clrX=(C.b-2*cv-dbar(C.dc))/(C.nx+1)-dbar(C.dx),clrY=(C.h-2*cv-dbar(C.dc))/(C.ny+1)-dbar(C.dy);const smin=Math.max(4,1.5*Math.max(dbar(C.dx),dbar(C.dy),dbar(C.dc)));
+ if(Math.min(clrX,clrY)<smin)msgs.push(['bad',`Separación libre entre barras ${fx(Math.min(clrX,clrY),1)} cm < ${fx(smin,1)} cm.`]);
+ if(Math.max(clrX,clrY)>15+dbar(C.dx))msgs.push(['warn',`Separación libre entre barras > 15 cm: verificar arriostramiento con grapas.`]);
+ const combos=colCombos(cs,N);const sl=colSlender(C,combos,cs,fc);combos.forEach(cb=>{cb.dcr=cb.unst?9:dcrOf(sf,cb)});
+ ['x','y'].forEach(a=>{const o=sl[a];if(o.slender)msgs.push([isFinite(o.dmax)?'warn':'bad',isFinite(o.dmax)?`Columna esbelta en ${a.toUpperCase()}: kLu/r = ${fx(o.kl,1)} > ${sl.lim} → momentos amplificados δns hasta ${fx(o.dmax)} (incluye momento mínimo).`:`Columna inestable en ${a.toUpperCase()}: Pu ≥ 0.75·Pc (kLu/r = ${fx(o.kl,1)}) → aumentar sección.`])});
+ const gov=combos.reduce((a,c)=>c.dcr>a.dcr?c:a,combos[0]);
+ if(gov.dcr>1)msgs.push(['bad',`D/C máx = ${fx(gov.dcr)} (${gov.n}) > 1.00 → aumentar sección o acero.`]);
+ const dlmin=Math.min(dbar(C.dc),C.nx?dbar(C.dx):99,C.ny?dbar(C.dy):99);const hn=C.hn*100;const Lo=r5up(Math.max(hn/6,Math.max(C.b,C.h),50));
+ let so;if(S.norma==='E060')so=Math.min(8*dlmin,Math.min(C.b,C.h)/2,10);else{const hx=Math.max(C.b,C.h)/(Math.max(C.nx,C.ny)+1);so=Math.min(Math.min(C.b,C.h)/4,6*dlmin,Math.max(10,Math.min(15,10+(35-hx)/3)))}
+ const tX=tieIdx(C.nx).length,tY=tieIdx(C.ny).length;const legsY=2+tX,legsX=2+tY;let sAsh=null;
+ if(S.sis==='P'){const Ach=(C.b-2*C.rec)*(C.h-2*C.rec),kk=Math.max(0.3*(sf.Ag/Ach-1),0.09)*fc/fy,Ab=Abar(C.est);sAsh=Math.min(legsY*Ab/(kk*(C.b-2*C.rec-dbe)),legsX*Ab/(kk*(C.h-2*C.rec-dbe)));so=Math.min(so,sAsh);
+  if(sAsh<5){msgs.push(['bad',`Confinamiento Ash: se requiere s = ${fx(sAsh,1)} cm < 5 cm → aumentar el Ø del estribo o agregar grapas.`]);so=5}}
+ const d=C.h-cv-dbar(C.dc)/2;const Van=Math.max(...combos.map(c=>c.V)),V25=Math.max(...combos.map(c=>c.V25));const Ps=combos.map(c=>c.P),Pa=Math.min(...Ps),Pb=Math.max(...Ps);
+ const cx=sf.curves.find(c=>c.th===90).pts;let Mn=0;cx.forEach(q=>{if(q.Pt>=Pa-1e-6&&q.Pt<=Pb+1e-6)Mn=Math.max(Mn,Math.abs(q.Mxt))});if(!Mn)Mn=Math.abs(cx.reduce((a,q)=>Math.abs(q.Pt-Pb)<Math.abs(a.Pt-Pb)?q:a,cx[1]).Mxt);
+ const Vmn=2*(S.sis==='P'?1.25:1)*Mn/C.hn,Vcap=S.sis==='P'?Vmn:Math.min(Vmn,V25),Vu=Math.max(Van,Vcap);
+ const Nu=Math.max(0,Pa*1000);const Vc=0.53*Math.sqrt(fc)*(1+Nu/(140*sf.Ag))*C.b*d;const Av=legsY*Abar(C.est);const Vs=Vu*1000/N.phiV-Vc;const sreq=Vs>0?Av*fy*d/Vs:Infinity;
+ if(Vs>2.1*Math.sqrt(fc)*C.b*d)msgs.push(['bad','Cortante excede Vs,máx en la columna → aumentar sección.']);
+ so=Math.max(5,r25dn(Math.min(so,sreq)));const sout=Math.max(5,r25dn(Math.min(16*dlmin,48*dbe,Math.min(C.b,C.h),30,sreq,d/2)));const nLo=Math.max(1,Math.ceil((Lo-5)/so-1e-9));
+ const tr={Lo,so,sout,nLo,legsX,legsY,sAsh,Vu,Van,Vcap,Mn,Vc:Vc/1000,phiVc:N.phiV*Vc/1000,Vs:Math.max(0,Vs)/1000,sreq,d,txt:`□Ø${C.est}: 1@.05, ${nLo}@${sfmt(so)}, Rto@${sfmt(sout)} c/ext.`};
+ if(!msgs.some(m=>m[0]==='bad'))msgs.unshift(['ok',`Columna conforme: D/C máx = ${fx(gov.dcr)} (${gov.n}).`]);
+ return{C,bars,sf,rho,combos,gov,tr,sl,msgs,N,fc,fy}}
+function computeCol(){const C=S.col;if(C.b<=0||C.h<=0||C.hn<=0)return{err:'Dimensiones inválidas'};return colDesign(C,C.cases,NORMAS[S.norma],S.fc,S.fy)}
+function drawColSection(Rc){const C=Rc.C;const D=new Dw();const b=C.b,h=C.h,re=C.rec,dbe=dbar(C.est);const th=Math.max(2.6,Math.max(b,h)/16);
+ D.rect(-b/2,-h/2,b,h,'C',{f:'#e5e7eb'});D.rect(-b/2+re,-h/2+re,b-2*re,h-2*re,'E',{w:1.6});
+ [[-1,1],[1,1],[1,-1],[-1,-1]].forEach(([sx,sy])=>{const x=sx*(b/2-re),y=sy*(h/2-re);D.line(x,y-sy*1.5,x-sx*5,y-sy*6.5,'E',{w:1.2});D.line(x-sx*1.5,y,x-sx*6.5,y-sy*5,'E',{w:1.2})});
+ tieIdx(C.nx).forEach(k=>{const q=Rc.bars.find(z=>z.t==='x'&&z.k===k);D.line(q.x,h/2-re,q.x,-h/2+re,'E',{w:1.2});D.line(q.x,h/2-re,q.x+4,h/2-re-4,'E');D.line(q.x,-h/2+re,q.x-4,-h/2+re+4,'E')});
+ tieIdx(C.ny).forEach(k=>{const q=Rc.bars.find(z=>z.t==='y'&&z.k===k);D.line(-b/2+re,q.y,b/2-re,q.y,'E',{w:1.2});D.line(b/2-re,q.y,b/2-re-4,q.y+4,'E');D.line(-b/2+re,q.y,-b/2+re+4,q.y-4,'E')});
+ Rc.bars.forEach(q=>D.circ(q.x,q.y,q.d/2,'S',{f:'#c0392b'}));
+ D.dimH(-b/2,b/2,-h/2-th*2.2,(b/100).toFixed(2),th);D.dimV(-b/2-th*2.2,-h/2,h/2,(h/100).toFixed(2),th);
+ D.line(-b/2-th*4,0,b/2+th*1.5,0,'A',{dash:'6 4'});D.line(0,-h/2-th*1,0,h/2+th*1.5,'A',{dash:'6 4'});D.text(b/2+th*2.2,-th*.3,'X',th,'A');D.text(th*.1,h/2+th*2.1,'Y',th,'A');
+ const tot=`4Ø${C.dc} + ${2*C.nx}Ø${C.dx} + ${2*C.ny}Ø${C.dy}`;D.text(0,-h/2-th*4.6,tot,th*.95,'S',{b:1});D.text(0,-h/2-th*6,`As = ${fx(Rc.sf.Ast)} cm²  ρ = ${(Rc.rho*100).toFixed(2)} %`,th*.85,'T');D.text(0,-h/2-th*7.4,C.nombre,th*.95,'T',{b:1});return D}
+function drawColElev(Rc){const C=Rc.C,tr=Rc.tr;const D=new Dw();const b=C.b,hn=C.hn*100,vh=C.vh||60;const th=Math.max(6,hn/45);
+ D.rect(-b/2-60,hn,b+120,vh,'C',{f:'#e2e8f0'});D.rect(-b/2-60,-vh,b+120,vh,'C',{f:'#e2e8f0'});D.rect(-b/2,0,b,hn,'C',{f:'#f8fafc'});
+ const cv=C.rec+dbar(C.est);[-1,1].forEach(s=>{D.line(s*(b/2-cv),-vh+10,s*(b/2-cv),hn+vh-10,'S',{w:1.8})});D.line(0,-vh+10,0,hn+vh-10,'S',{w:1.2,dash:'8 4'});
+ const pos=[];let p=5;pos.push(p);for(let i=0;i<tr.nLo;i++){p+=tr.so;pos.push(p)}const zb=p;let q=5;const top=[];top.push(hn-q);for(let i=0;i<tr.nLo;i++){q+=tr.so;top.push(hn-q)}const zt=hn-q;let x=zb+tr.sout;while(x<zt-tr.sout*.4){pos.push(x);x+=tr.sout}
+ [...pos,...top].forEach(y=>D.line(-b/2+C.rec,y,b/2-C.rec,y,'E',{w:.9}));for(let y=-vh+12;y<0;y+=tr.so)D.line(-b/2+C.rec,y,b/2-C.rec,y,'E',{w:.6,dash:'3 2'});
+ D.dimV(b/2+th*3,0,tr.Lo,'Lo='+(tr.Lo/100).toFixed(2),th*.9);D.dimV(b/2+th*3,hn-tr.Lo,hn,'Lo='+(tr.Lo/100).toFixed(2),th*.9);D.dimV(-b/2-th*3,0,hn,'hn='+(hn/100).toFixed(2),th*.9);
+ D.text(b/2+th*5,hn/2+th*1.5,tr.txt,th*.9,'E',{a:'start',b:1});D.text(b/2+th*5,hn/2,`Long.: 4Ø${C.dc}+${2*C.nx}Ø${C.dx}+${2*C.ny}Ø${C.dy}`,th*.85,'S',{a:'start'});D.text(b/2+th*5,hn/2-th*1.5,'Nudo: estribos @'+sfmt(tr.so),th*.85,'E',{a:'start'});
+ D.text(0,hn+vh+th*1.2,'ELEVACIÓN — '+C.nombre,th,'T',{b:1});return D}
+function surfScene(Rc){const sf=Rc.sf;const NL=18;const levels=[];for(let i=0;i<=NL;i++)levels.push(sf.PtD*0.995+(sf.cap*0.999-sf.PtD*0.995)*i/NL);
+ const rings=levels.map(P=>({P,poly:contourAt(sf,P)})).filter(r=>r.poly&&r.poly.length===72);
+ let Mref=1e-6;rings.forEach(r=>r.poly.forEach(p=>Mref=Math.max(Mref,Math.abs(p[0]),Math.abs(p[1]))));const Pref=sf.cap-sf.PtD;const Z=P=>(P-sf.PtD)/Pref*2.2-1.1;
+ const lines=[],over=[],points=[],labels=[];
+ rings.forEach((r,ri)=>r.poly.forEach((p,i)=>{const q=r.poly[(i+1)%r.poly.length];lines.push({a:[p[0]/Mref,p[1]/Mref,Z(r.P)],b:[q[0]/Mref,q[1]/Mref,Z(r.P)],c:'rgba(22,163,74,.75)',w:1});
+  if(ri<rings.length-1&&i%3===0){const n=rings[ri+1].poly[i];lines.push({a:[p[0]/Mref,p[1]/Mref,Z(r.P)],b:[n[0]/Mref,n[1]/Mref,Z(rings[ri+1].P)],c:'rgba(22,163,74,.55)',w:1})}}));
+ lines.push({a:[-1.3,0,Z(0)],b:[1.3,0,Z(0)],c:'#334155',w:1.2},{a:[0,-1.3,Z(0)],b:[0,1.3,Z(0)],c:'#334155',w:1.2},{a:[0,0,-1.2],b:[0,0,1.3],c:'#334155',w:1.2});
+ labels.push({p:[1.45,0,Z(0)],t:'Mx'},{p:[0,1.45,Z(0)],t:'My'},{p:[0,0,1.42],t:'P (t)'},{p:[0.18,0,Z(sf.cap)],t:fx(sf.cap,0),c:'#64748b'},{p:[0.18,0,Z(sf.PtD)],t:fx(sf.PtD,0),c:'#64748b'});
+ Rc.combos.forEach(c=>points.push({p:[c.Mx/Mref,c.My/Mref,Z(c.P)],c:c.dcr>1?'#dc2626':'#1d4ed8',r:4}));
+ return{lines,over,points,labels,bounds:[-1.2,-1.2,-1.2,1.2,1.2,1.3]}}
+
+/* ============================================================
+   ZAPATAS AISLADAS
+   ============================================================ */
+function zapQ(P,Mx,My,B,L){if(P<=0)return{q:0,partial:false};const ex=My/P,ey=Mx/P;let q=P/(B*L)*(1+6*ex/B+6*ey/L);const partial=(1-6*ex/B-6*ey/L)<0;if(partial)q=Math.max(q,ex<B/2?2*P/(3*L*(B/2-ex)):1e9,ey<L/2?2*P/(3*B*(L/2-ey)):1e9);return{q,partial}}
+function computeZap(){const Z=S.zap,N=NORMAS[S.norma],fc=Z.fc,fy=S.fy;const msgs=[];const Ps=Z.pd+Z.pl;const qn=Z.qa*10-Z.gm*Z.df-Z.sc,qns=1.3*Z.qa*10-Z.gm*Z.df-Z.sc;if(qn<=0||Ps<=0)return{err:'Presión neta o carga ≤ 0: revise cargas, q adm, Df y γ.'};
+ const a=v=>Math.abs(+v||0),fs=S.norma==='E060'?0.8:0.7,mgx=a(Z.mgx),mgy=a(Z.mgy);const seis=[['SX',a(Z.psx),a(Z.mxsx),a(Z.mysx)],['SY',a(Z.psy),a(Z.mxsy),a(Z.mysy)]].filter(q=>q[1]+q[2]+q[3]>0);
+ const sv=[{n:'CM + CV',P:Ps,Mx:mgx,My:mgy,qa:qn}];seis.forEach(([n,p,mx,my])=>sv.push({n:`CM + CV + ${fs}·${n}`,P:Ps+fs*p,Mx:mgx+fs*mx,My:mgy+fs*my,qa:qns}));
+ const cE=N.combos.find(c=>c.e>0&&c.l>0),fg=(N.gravity.d*Z.pd+N.gravity.l*Z.pl)/Ps,fe=(cE.d*Z.pd+cE.l*Z.pl)/Ps;
+ const ul=[{n:N.combos[0].n,P:fg*Ps,Mx:fg*mgx,My:fg*mgy}];seis.forEach(([n,p,mx,my])=>ul.push({n:cE.n.replace('{E}',n),P:fe*Ps+p,Mx:fe*mgx+mx,My:fe*mgy+my}));
+ const A=Ps/qn;const b=Z.cb/100,h=Z.ch/100;const m=(-(2*(b+h))+Math.sqrt(4*(b+h)**2-16*(b*h-A)))/8;let B=Math.ceil((b+2*m)*20-1e-9)/20,L=Math.ceil((h+2*m)*20-1e-9)/20;B=Math.max(B,b+0.3);L=Math.max(L,h+0.3);const B0=B;
+ for(let i=0;i<400&&sv.some(c=>zapQ(c.P,c.Mx,c.My,B,L).q>c.qa+1e-9);i++){B=+(B+0.05).toFixed(2);L=+(L+0.05).toFixed(2)}
+ if(B>B0+1e-9)msgs.push(['warn','Dimensiones aumentadas por los momentos en la base (presión máxima en el borde).']);
+ const chk=sv.map(c=>{const r=zapQ(c.P,c.Mx,c.My,B,L);return{n:c.n,q:r.q,qa:c.qa,partial:r.partial,ok:r.q<=c.qa+1e-9}});chk.forEach(c=>{if(c.partial)msgs.push(['warn',`${c.n}: contacto parcial con el suelo (presión estimada con distribución triangular).`])});
+ let qu=0,quN='';ul.forEach(c=>{const q=zapQ(c.P,c.Mx,c.My,B,L).q;if(q>qu){qu=q;quN=c.n}});const Pu=qu*B*L;const mB=(B-b)/2,mL=(L-h)/2;const dbz=dbar(Z.bar);const phi=N.phiV;
+ let hz=Z.hmin,it;for(hz=Z.hmin;hz<=300;hz+=5){const d=hz-Z.rec-dbz;const dm=d/100;const bo=2*(Z.cb+d)+2*(Z.ch+d);const bc=Math.max(Z.cb,Z.ch)/Math.min(Z.cb,Z.ch);
+  const Vup=(Pu-qu*(b+dm)*(h+dm));const vc=Math.min(0.53*(1+2/bc),0.27*(40*d/bo+2),1.06)*Math.sqrt(fc)*bo*d/1000;const Vu1=qu*B*Math.max(0,mL-dm),Vu2=qu*L*Math.max(0,mB-dm);const vc1=0.53*Math.sqrt(fc)*B*100*d/1000,vc2=0.53*Math.sqrt(fc)*L*100*d/1000;
+  it={hz,d,bo,bc,Vup,phiVcp:phi*vc,Vu1,phiVc1:phi*vc1,Vu2,phiVc2:phi*vc2};if(Vup<=phi*vc&&Vu1<=phi*vc1&&Vu2<=phi*vc2)break}
+ const d=it.d;const dir=(Bw,mm)=>{const Mu=qu*Bw*mm*mm/2;const As=asReq(Mu,Bw*100,d,fc,fy);const Amin=0.0018*Bw*100*hz;const Ad=Math.max(As||0,Amin);const n=Math.max(2,Math.ceil(Ad/Abar(Z.bar)-1e-9));let s=r25dn((Bw*100-2*Z.rec-dbz)/(n-1));s=Math.min(s,30);const nn=Math.floor((Bw*100-2*Z.rec-dbz)/s)+1;return{Mu,As,Amin,Ad,s,n:nn,Aprov:nn*Abar(Z.bar)}};
+ const fL=dir(B,mL),fB=dir(L,mB);
+ if(hz>Z.hmin)msgs.push(['warn',`Peralte incrementado a ${hz} cm por punzonamiento/corte.`]);
+ const ldz=Math.max(30,fy/((dbz<=1.92?8.2:6.6)*Math.sqrt(fc))*dbz);if(Math.min(mB,mL)*100-Z.rec<ldz)msgs.push(['warn',`Anclaje: el volado (${fx(Math.min(mB,mL)*100,0)} cm) es menor que ld = ${fx(ldz,0)} cm del Ø${Z.bar} → usar gancho o barra más delgada.`]);
+ const bear=0.65*0.85*fc*Z.cb*Z.ch*Math.min(2,Math.sqrt(B*L/(b*h)))/1000;if(fg*Ps>bear)msgs.push(['warn',`Aplastamiento: Pu = ${fx(fg*Ps)} t > φPn = ${fx(bear)} t → las dowels deben transferir la diferencia.`]);
+ const bad=chk.find(c=>!c.ok);msgs.unshift([bad?'bad':'ok',bad?`Presión ${fx(bad.q/10)} kg/cm² > admisible en ${bad.n}.`:`Presiones conformes: máx ${fx(Math.max(...chk.map(c=>c.q/c.qa))*100,0)} % de la admisible neta.`]);
+ return{Z,Ps,qn,A,B,L,Pu,qu,quN,chk,mB,mL,it,hz,d,fL,fB,msgs,fc,fy,N}}
+function drawZap(Rz){const Z=Rz.Z;const D=new Dw();const B=Rz.B*100,L=Rz.L*100,b=Z.cb,h=Z.ch;const th=Math.max(6,B/26);
+ D.rect(-B/2,-L/2,B,L,'C',{f:'#f1f5f9'});D.rect(-b/2,-h/2,b,h,'C',{f:'#94a3b8'});
+ const nV=Math.min(Rz.fL.n,60),nH=Math.min(Rz.fB.n,60);for(let i=0;i<nV;i++){const x=-B/2+Z.rec+i*Rz.fL.s;if(x>B/2-Z.rec)break;D.line(x,-L/2+Z.rec,x,L/2-Z.rec,'S',{w:.8})}
+ for(let i=0;i<nH;i++){const y=-L/2+Z.rec+i*Rz.fB.s;if(y>L/2-Z.rec)break;D.line(-B/2+Z.rec,y,B/2-Z.rec,y,'S',{w:.8})}
+ D.dimH(-B/2,B/2,-L/2-th*2,'B='+Rz.B.toFixed(2),th);D.dimV(-B/2-th*2,-L/2,L/2,'L='+Rz.L.toFixed(2),th);
+ D.text(0,L/2+th*.8,`Ø${Z.bar} @ ${sfmt(Rz.fL.s)} (en L)  ·  Ø${Z.bar} @ ${sfmt(Rz.fB.s)} (en B)`,th*.9,'S',{b:1});D.text(0,L/2+th*2.4,'PLANTA — '+Z.nombre,th,'T',{b:1});
+ // corte
+ const ox=B+2*th*3+120;const hz=Rz.hz,df=Z.df*100;const E=new Dw();E.rect(-B/2,0,B,hz,'C',{f:'#f1f5f9'});E.rect(-b/2,hz,b,df-hz+40,'C',{f:'#e2e8f0'});E.line(-B/2-50,df,B/2+50,df,'G',{w:1.6});E.text(-B/2-48,df+th*.4,'NTN',th*.8,'G',{a:'start'});
+ E.line(-B/2+Z.rec,Z.rec,B/2-Z.rec,Z.rec,'S',{w:2});E.line(-B/2+Z.rec,Z.rec,-B/2+Z.rec,hz-Z.rec,'S',{w:2});E.line(B/2-Z.rec,Z.rec,B/2-Z.rec,hz-Z.rec,'S',{w:2});
+ for(let x=-B/2+Z.rec+Rz.fB.s/2;x<B/2-Z.rec;x+=Rz.fB.s)E.circ(x,Z.rec+dbar(Z.bar)*1.5,dbar(Z.bar)/2+0.4,'S',{f:'#c0392b'});
+ [-1,1].forEach(s=>{E.line(s*(b/2-6),Z.rec+3,s*(b/2-6),df+30,'S',{w:1.6});E.line(s*(b/2-6),Z.rec+3,s*(b/2-6)+s*25,Z.rec+3,'S',{w:1.6})});
+ E.dimV(B/2+th*1.8,0,hz,'hz='+(hz/100).toFixed(2),th*.9);E.dimV(-B/2-th*1.8,0,df,'Df='+(df/100).toFixed(2),th*.9);E.dimH(-B/2,B/2,-th*1.8,(Rz.B).toFixed(2),th*.9);E.text(0,df+40+th*1.6,'CORTE TÍPICO',th,'T',{b:1});
+ D.add(E,ox,-L/2);return D}
+
+/* ============================================================
+   ETABS — importación (JSON de etabs_exportar.py, unidades tonf-m)
+   ============================================================ */
+const near3=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1])<0.03&&Math.abs(a[2]-b[2])<0.03;
+const etSec=f=>ET.secciones?.[f.sec]||{};
+function etIp(arr,x,j){if(!arr||!arr.length)return 0;if(x<=arr[0][0])return arr[0][j];for(let i=1;i<arr.length;i++){if(x<=arr[i][0]){const a=arr[i-1],b=arr[i],d=b[0]-a[0];return d<1e-9?b[j]:a[j]+(x-a[0])/d*(b[j]-a[j])}}return arr[arr.length-1][j]}
+function prismFaces(p1,p2,bw,hh,fill,stroke){const dx=p2[0]-p1[0],dy=p2[1]-p1[1],L=Math.hypot(dx,dy)||1,nx=-dy/L*bw/2,ny=dx/L*bw/2,z1=p1[2],z0=z1-hh;
+ const v=[[p1[0]-nx,p1[1]-ny,z0],[p2[0]-nx,p2[1]-ny,z0],[p2[0]+nx,p2[1]+ny,z0],[p1[0]+nx,p1[1]+ny,z0],[p1[0]-nx,p1[1]-ny,z1],[p2[0]-nx,p2[1]-ny,z1],[p2[0]+nx,p2[1]+ny,z1],[p1[0]+nx,p1[1]+ny,z1]];
+ return[[0,1,2,3],[4,5,6,7],[0,1,5,4],[1,2,6,5],[2,3,7,6],[3,0,4,7]].map(f=>({pts:f.map(i=>v[i]),fill,stroke}))}
+const etRot=f=>Math.abs((((f.ang||0)%180)+180)%180-90)<1;
+function buildEtabsScene(){const faces=[],lines=[],labels=[],picks=[];const b=[1e9,1e9,1e9,-1e9,-1e9,-1e9];
+ const chain=SEL&&SEL.t==='ev'?new Set(etChain(SEL.id).map(c=>c.f.id)):null;
+ for(const f of ET.frames){if(!f.p1)continue;[f.p1,f.p2].forEach(p=>{for(let i=0;i<3;i++){b[i]=Math.min(b[i],p[i]);b[i+3]=Math.max(b[i+3],p[i])}});const s=etSec(f);
+  if(f.t==='C'){const sel=SEL&&SEL.t==='ec'&&SEL.id===f.id;const r=etRot(f),dx=(r?s.b:s.h)||0.3,dy=(r?s.h:s.b)||0.3,x=f.p1[0],y=f.p1[1],z0=Math.min(f.p1[2],f.p2[2]),z1=Math.max(f.p1[2],f.p2[2]);
+   faces.push(...boxFaces(x-dx/2,x+dx/2,y-dy/2,y+dy/2,z0,z1,sel?'rgba(220,38,38,.9)':'rgba(148,163,184,.55)','rgba(51,65,85,.45)'));picks.push({id:{t:'ec',id:f.id},c:[x,y,(z0+z1)/2]})}
+  else if(f.t==='V'){const sel=chain&&chain.has(f.id);const hh=s.h||0.5;faces.push(...prismFaces(f.p1,f.p2,s.b||0.25,hh,sel?'rgba(245,158,11,.9)':'rgba(203,213,225,.5)','rgba(51,65,85,.4)'));picks.push({id:{t:'ev',id:f.id},c:[(f.p1[0]+f.p2[0])/2,(f.p1[1]+f.p2[1])/2,f.p1[2]-hh/2]})}
+  else lines.push({a:f.p1,b:f.p2,c:'#64748b',w:2})}
+ if(b[0]>1e8){return{faces,lines,picks,labels:[{p:[5,5,3],t:'Sin geometría: use la lista de elementos o el Cuadro de columnas',c:'#475569'}],bounds:[0,0,0,10,10,6]}}
+ (ET.pisos||[]).forEach(p=>labels.push({p:[b[3]+1.6,b[4],p.z],t:p.n+' +'+Number(p.z).toFixed(2),c:'#475569'}));
+ lines.push({a:[b[0]-1,b[1]-1,b[2]],b:[b[3]+1,b[1]-1,b[2]],c:'#94a3b8',dash:1},{a:[b[0]-1,b[1]-1,b[2]],b:[b[0]-1,b[4]+1,b[2]],c:'#94a3b8',dash:1});
+ labels.push({p:[b[3]+1.5,b[1]-1,b[2]],t:'X',c:'#475569'},{p:[b[0]-1,b[4]+1.5,b[2]],t:'Y',c:'#475569'});
+ return{faces,lines,labels,picks,bounds:[b[0]-1,b[1]-1,b[2],b[3]+1,b[4]+1,b[5]]}}
+function etChain(id){const f0=ET.frames.find(f=>f.id===id);if(!f0)return[];if(!f0.p1)return[{f:f0,flip:false}];const dir=f=>{const dx=f.p2[0]-f.p1[0],dy=f.p2[1]-f.p1[1],L=Math.hypot(dx,dy)||1;return[dx/L,dy/L]};const d0=dir(f0);
+ const beams=ET.frames.filter(f=>f.t==='V'&&f.p1&&Math.abs(f.p1[2]-f0.p1[2])<0.03&&Math.abs(dir(f)[0]*d0[0]+dir(f)[1]*d0[1])>0.985);
+ let ch=[{f:f0,flip:false}];const used=new Set([f0.id]);
+ for(let end=f0.p2;;){const nx=beams.find(f=>!used.has(f.id)&&(near3(f.p1,end)||near3(f.p2,end)));if(!nx)break;const flip=near3(nx.p2,end);ch.push({f:nx,flip});used.add(nx.id);end=flip?nx.p1:nx.p2}
+ for(let st=f0.p1;;){const nx=beams.find(f=>!used.has(f.id)&&(near3(f.p1,st)||near3(f.p2,st)));if(!nx)break;const flip=near3(nx.p1,st);ch.unshift({f:nx,flip});used.add(nx.id);st=flip?nx.p2:nx.p1}
+ const dom=Math.abs(d0[0])>=Math.abs(d0[1])?d0[0]:d0[1];if(dom<0)ch=ch.reverse().map(c=>({f:c.f,flip:!c.flip}));return ch}
+const etSta=f=>{const a=f.f&&(f.f.D||f.f.L||f.f.SX||f.f.SY);return a&&a.length?[a[0][0],a[a.length-1][0]]:[0,3]};
+function etBeamData(ch){const colAt=p=>ET.frames.find(c=>c.t==='C'&&c.p1&&(near3(c.p1,p)||near3(c.p2,p)));const spans=[];let cur=null,cw=null;
+ ch.forEach((c,i)=>{const f=c.f,sr=etSta(f),s0=f.p1?0:sr[0],Lf=f.p1?Math.hypot(f.p2[0]-f.p1[0],f.p2[1]-f.p1[1]):sr[1]-sr[0],a=f.p1?(c.flip?f.p2:f.p1):null;const col=a?colAt(a):null;
+  if(i===0&&col){const d=etColData(col);const dx=Math.abs(f.p2[0]-f.p1[0])>=Math.abs(f.p2[1]-f.p1[1]);cw=dx?d.b:d.h}
+  if(!cur||col){cur={L:0,D:[],LL:[],E:[],K:{}};spans.push(cur)}const off=cur.L;
+  const conv=arr=>{let r=(arr||[]).map(q=>[off+(c.flip?Lf-q[0]:q[0]-s0),q[6],c.flip?-q[2]:q[2]]);if(c.flip)r.reverse();return r};
+  cur.D.push(...conv(f.f?.D));(f.K||[]).forEach(k=>{(cur.K[k.n]=cur.K[k.n]||[]).push(...conv(k.r))});cur.LL.push(...conv(f.f?.L));
+  const sx=conv(f.f?.SX),sy=conv(f.f?.SY),m=Math.max(sx.length,sy.length);for(let k=0;k<m;k++){const p=sx[k],q=sy[k];cur.E.push([(p||q)[0],Math.max(Math.abs(p?p[1]:0),Math.abs(q?q[1]:0)),Math.max(Math.abs(p?p[2]:0),Math.abs(q?q[2]:0))])}
+  cur.L=+(cur.L+Lf).toFixed(4)});
+ return{spans,cw,labs:ch.map(c=>c.f.lab||c.f.id),has:spans.some(q=>q.D.length)}}
+function etColData(f){const s=etSec(f),rot=etRot(f),bx=rot?s.b:s.h,hy=rot?s.h:s.b,geo=!!f.p1,sr=etSta(f);const len=geo?Math.abs(f.p2[2]-f.p1[2]):sr[1]-sr[0],top=geo?(f.p1[2]>f.p2[2]?f.p1:f.p2):null;let vh=0;
+ if(top)ET.frames.forEach(q=>{if(q.t==='V'&&q.p1&&(near3(q.p1,top)||near3(q.p2,top)))vh=Math.max(vh,etSec(q).h||0)});
+ const row=(c,i)=>{const a=f.f&&f.f[c];if(!a||!a.length)return[0,0,0,0,0,0,0];return i?a[a.length-1]:a[0]};
+ const ends=[0,1].map(i=>{const o={};let met=0;['D','L','SX','SY'].forEach(c=>{const r=row(c,i),q=c[0]==='S',mx=rot?r[6]:r[5],my=rot?r[5]:r[6];
+  o[c]={p:+(q?Math.abs(r[1]):-r[1]).toFixed(2),mx:+(q?Math.abs(mx):mx).toFixed(2),my:+(q?Math.abs(my):my).toFixed(2),v:+Math.max(Math.abs(r[2]),Math.abs(r[3])).toFixed(2)};if(c!=='L')met+=Math.abs(mx)+Math.abs(my)});o.K=(f.K||[]).map(k=>{const r=i?k.r[k.r.length-1]:k.r[0],mx=rot?r[6]:r[5],my=rot?r[5]:r[6];return{n:k.n,P:+(-r[1]).toFixed(2),mx:+mx.toFixed(2),my:+my.toFixed(2),v:+Math.max(Math.abs(r[2]),Math.abs(r[3])).toFixed(2)}});return{o,met}});
+ const i=ends[1].met>ends[0].met?1:0,bi=geo?(f.p1[2]<=f.p2[2]?0:1):0;let isBase;
+ if(geo){const zmin=Math.min(...ET.frames.filter(q=>q.t==='C'&&q.p1).map(q=>Math.min(q.p1[2],q.p2[2])));isBase=Math.min(f.p1[2],f.p2[2])<zmin+0.03}else isBase=f.st===ET.baseStory;
+ const lb=j=>j===bi?'base':'tope',cases=ends[0].o.K.length?{...ends[i].o,K:[0,1].flatMap(j=>ends[j].o.K.map(k=>({...k,n:k.n+' · '+lb(j)})))}:ends[i].o;
+ return{b:bx?Math.round(bx*100):null,h:hy?Math.round(hy*100):null,hn:+Math.max(0.5,len-vh).toFixed(2),vh:Math.round(vh*100),cases,ends:ends.map(e=>e.o),top:i!==bi,baseCases:ends[bi].o,isBase,has:!!(f.f&&f.f.D&&f.f.D.length)}}
+function etSel(){const el=$('#selInfo');if(!el)return;if(!SEL||!(SEL.t==='ec'||SEL.t==='ev')){el.innerHTML='Haga clic en una viga o columna del modelo ETABS para traer su sección y sus fuerzas.';return}
+ const f=ET.frames.find(q=>q.id===SEL.id);if(!f){el.innerHTML='';return}const noRes='<span class="warn">Sin resultados: corra el análisis en ETABS y vuelva a exportar.</span>';
+ if(SEL.t==='ec'){const d=etColData(f),nm=`Columna ${f.lab||f.id} – ${f.st||''}`;
+  const dz=etDes(f.id);el.innerHTML=`<b>${esc(nm)}</b>${dz?'<br><span class="ok">'+etDesTxt(dz,true)+'</span>':''}<br>Sección ${esc(f.sec)}${d.b?`: ${d.b}×${d.h} cm`:' (no rectangular: ingrese b y h)'} · hn = ${fx(d.hn)} m<br>${d.has?`Fuerzas de ETABS en ${d.top?'el extremo superior':'la base'}:`:noRes}<table class="t" style="margin-top:4px"><tr><th>Caso</th><th>P</th><th>Mx</th><th>My</th><th>V</th></tr>${['D','L','SX','SY'].map(c=>`<tr><th>${{D:'CM',L:'CV',SX:'SX',SY:'SY'}[c]}</th><td>${fx(d.cases[c].p,1)}</td><td>${fx(d.cases[c].mx,1)}</td><td>${fx(d.cases[c].my,1)}</td><td>${fx(d.cases[c].v,1)}</td></tr>`).join('')}</table><div class="btns"><button class="btn" id="bToCol">Diseñar columna →</button>${d.isBase?'<button class="btn sec" id="bToZap">Diseñar zapata →</button>':''}</div>`;
+  $('#bToCol').onclick=()=>{Object.assign(S.col,{nombre:nm,hn:d.hn,etId:f.id,etabs:`${f.lab||f.id} – ${f.st||''}, ${d.top?'extremo superior':'base'}`,cases:structuredClone(d.cases)});['col.nombre','col.hn'].forEach(k=>ETK.add(k));
+   if(d.b){S.col.b=d.b;S.col.h=d.h;ETK.add('col.b');ETK.add('col.h')}if(d.vh){S.col.vh=d.vh;ETK.add('col.vh')}['D','L','SX','SY'].forEach(c=>['p','mx','my','v'].forEach(q=>ETK.add(`col.cases.${c}.${q}`)));buildSide('col');recompute();goto('col')};
+  $('#bToZap')&&($('#bToZap').onclick=()=>{const bc=d.baseCases;Object.assign(S.zap,{nombre:`Zapata ${f.lab||f.id}`,pd:bc.D.p,pl:bc.L.p,mgx:+Math.abs(bc.D.mx+bc.L.mx).toFixed(2),mgy:+Math.abs(bc.D.my+bc.L.my).toFixed(2),psx:bc.SX.p,mxsx:bc.SX.mx,mysx:bc.SX.my,psy:bc.SY.p,mxsy:bc.SY.mx,mysy:bc.SY.my});['mgx','mgy','psx','mxsx','mysx','psy','mxsy','mysy'].forEach(k=>ETK.add('zap.'+k));ETK.add('zap.pd');ETK.add('zap.pl');ETK.add('zap.nombre');if(d.b){S.zap.cb=d.b;S.zap.ch=d.h;ETK.add('zap.cb');ETK.add('zap.ch')}buildSide('zap');recompute();goto('zap')})}
+ else{const ch=etChain(f.id),bd=etBeamData(ch),s=etSec(f),labs=bd.labs.join('-'),bh=s.b?` (${s.b.toFixed(2)}x${s.h.toFixed(2)})`:'';
+  const dzb=ch.map(c=>etDes(c.f.id)).filter(Boolean),dzt=dzb.length?{top:Math.max(...dzb.map(q=>q.top)),bot:Math.max(...dzb.map(q=>q.bot)),err:dzb.map(q=>q.err).filter(Boolean)[0]||''}:null;el.innerHTML=`<b>Viga ${esc(labs)} – ${esc(f.st||'')}</b>${dzt?'<br><span class="ok">'+etDesTxt(dzt,false)+'</span>':''}<br>Sección ${esc(f.sec)}${s.b?`: ${Math.round(s.b*100)}×${Math.round(s.h*100)} cm`:''}<br>${bd.spans.length} tramo(s) entre columnas: ${bd.spans.map(q=>q.L.toFixed(2)).join(', ')} m<br>${bd.has?'Momentos y cortantes por estación (CM, CV, sismo) listos.':noRes}<div class="btns"><button class="btn" id="bToViga">Diseñar viga →</button></div>`;
+  $('#bToViga').onclick=()=>{const n=bd.spans.length;Object.assign(S.viga,{nombre:`VIGA ${labs}${bh} – ${f.st||''}`,luces:bd.spans.map(q=>q.L.toFixed(2)).join(', '),ejes:Array.from({length:n+1},(_,i)=>i+1).join(','),etabs:{src:`${labs} – ${f.st||''}`,spans:bd.spans,ids:ch.map(c=>c.f.id)}});ETK.add('viga.nombre');
+   if(s.b){S.viga.b=Math.round(s.b*100);S.viga.h=Math.round(s.h*100);ETK.add('viga.b');ETK.add('viga.h')}if(bd.cw){S.viga.cw=bd.cw;ETK.add('viga.cw')}buildSide('viga');recompute();goto('viga')}}}
+function etChip(){const c=$('#etChip');if(!c)return;c.classList.toggle('on',!!ET);c.textContent=ET?'ETABS ✓ '+(ET.archivo||'modelo'):'Sin ETABS';c.title=ET?(ET.archivo||''):''}
+function loadEtabs(o){if(!o||!Array.isArray(o.frames)||!o.frames.length)throw new Error('formato');ET=o;LOTE=null;if(o.map)etAgg(o);{const m={};o.frames.forEach(f=>{if(f.t==='C'&&f.f&&f.f.D&&f.f.D.length){const q=m[f.st]=m[f.st]||[0,0];q[0]+=Math.abs(f.f.D[0][1]);q[1]++}});o.baseStory=Object.keys(m).sort((x,y)=>m[y][0]/m[y][1]-m[x][0]/m[x][1])[0]||''}ETK.clear();S.viga.etabs=null;S.col.etabs='';
+ if(o.materiales?.fc>0){S.fc=Math.round(o.materiales.fc);ETK.add('g.fc')}if(o.materiales?.fy>0){S.fy=Math.round(o.materiales.fy);ETK.add('g.fy')}if(o.archivo)S.proj.nombre=String(o.archivo).replace(/\.(edb|xlsx?|csv|json)$/i,'');
+ SEL=null;init();goto('modelo');toast(`ETABS importado: ${o.frames.filter(f=>f.t==='C').length} columnas y ${o.frames.filter(f=>f.t==='V').length} vigas.`,4500)}
+document.addEventListener('click',e=>{const id=e.target.id;if(id==='bEtabs'||id==='bEtabs2')$('#fEtabs').click();
+ if(id==='bEtOff'){delete S.col.cases.K;ET=null;ETT=null;LOTE=null;ETK.clear();S.viga.etabs=null;S.col.etabs='';SEL={t:'vx',j:2,k:1};init()}
+ if(id==='bVigaManual'){S.viga.etabs=null;buildSide('viga');recompute()}});
+/* ---- Tablas de ETABS (Excel / pegado) ---- */
+const UF={tonf:1,tf:1,ton:1,kn:0.101972,kgf:0.001,kg:0.001,n:0.000101972,kip:0.453592,kips:0.453592,lb:0.000453592,lbf:0.000453592},UL={m:1,cm:0.01,mm:0.001,in:0.0254,ft:0.3048};
+const nk=v=>String(v??'').toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g,'');
+const ufac=u=>{let f=1;String(u||'').toLowerCase().split('-').forEach(q=>{q=q.trim();if(UF[q]!=null)f*=UF[q];else if(UL[q]!=null)f*=UL[q]});return f};
+const ustress=(u,v)=>{const m=String(u||'').toLowerCase().match(/^([a-z]+)\/([a-z]+)/);if(m&&UF[m[1]]!=null&&UL[m[2]]!=null)return v*UF[m[1]]*1000/((UL[m[2]]*100)**2);return v>20000?v/10:v};
+const ettNew=()=>({fr:{},sec:{},asg:{},pts:{},con:{},fcm:{},fy:null,st:[],pat:{},tabs:[],ctype:{}});
+function etTable(rows,T){let hi=-1;for(let i=0;i<Math.min(rows.length,8);i++){const k=(rows[i]||[]).map(nk);if(k.filter(Boolean).length>=3&&['story','uniquename','name','material'].some(q=>k.includes(q))){hi=i;break}}
+ if(hi<0)return false;const H=rows[hi].map(nk),col=(...ns)=>{for(const q of ns){const i=H.indexOf(q);if(i>=0)return i}return -1};let di=hi+1,U=null;const r1=rows[di]||[];
+ if(r1.some(c=>typeof c==='string'&&/^(tonf|kn|kgf|n|kip|lb|m|cm|mm|in|ft)([-\/].*)?$/i.test(c.trim()))&&!r1.some(c=>typeof c==='number')){U=r1.map(c=>String(c??'').trim());di++}
+ const uf=i=>U&&i>=0?ufac(U[i]):1,num=v=>typeof v==='number'?v:parseFloat(v),D=rows.slice(di).filter(r=>r&&r.some(c=>c!==null&&c!==''));
+ const iSt=col('story'),iSta=col('station'),iP=col('p'),iM3=col('m3'),iU=col('uniquename');
+ if(iSta>=0&&iP>=0&&iM3>=0){const kind=H.includes('column')?'C':H.includes('beam')?'V':'O',iLab=col('column','beam','brace','label'),iCase=col('outputcase','loadcasecombo','loadcase','load'),iStep=col('steptype'),iCT=col('casetype'),ix=[iP,col('v2'),col('v3'),col('t'),col('m2'),iM3],fa=ix.map(uf),fl=uf(iSta);
+  D.forEach(r=>{if(r[iSta]==null||r[iCase]==null)return;const st=String(r[iSt]??''),lab=String(r[iLab]??''),id=iU>=0&&r[iU]!=null?String(r[iU]):st+'|'+lab;const f=T.fr[id]=T.fr[id]||{id,lab,st,t:kind,raw:{}};
+   const cs=String(r[iCase]),stp=iStep>=0?String(r[iStep]??''):'';if(iCT>=0&&r[iCT]!=null)T.ctype[cs]=String(r[iCT]);((f.raw[cs]=f.raw[cs]||{})[stp]=f.raw[cs][stp]||[]).push([num(r[iSta])*fl,...ix.map((i,k)=>i>=0?(num(r[i])||0)*fa[k]:0)])});
+  T.tabs.push(kind==='C'?'Fuerzas en columnas':kind==='V'?'Fuerzas en vigas':'Fuerzas en diagonales');return true}
+ const iDep=col('depth','t3'),iWid=col('width','t2');if(iDep>=0&&iWid>=0&&col('name','sectionname')>=0){const iN=col('name','sectionname'),iM=col('material');D.forEach(r=>{if(r[iN]!=null)T.sec[String(r[iN])]={h:+(num(r[iDep])*uf(iDep)).toFixed(4),b:+(num(r[iWid])*uf(iWid)).toFixed(4),mat:iM>=0?String(r[iM]??''):''}});T.tabs.push('Secciones rectangulares');return true}
+ const iI=col('uniquepti','pointi','jointi'),iJ=col('uniqueptj','pointj','jointj');if(iI>=0&&iJ>=0&&iU>=0){const kind=H.includes('columnbay')?'C':H.includes('beambay')?'V':'O',iB=col('columnbay','beambay','bracebay','label');D.forEach(r=>{if(r[iU]!=null)T.con[String(r[iU])]={i:String(r[iI]),j:String(r[iJ]),kind,st:String(r[iSt]??''),lab:String(r[iB]??r[iU])}});T.tabs.push('Conectividad '+(kind==='C'?'de columnas':kind==='V'?'de vigas':''));return true}
+ const iSec=col('sectionproperty','analysissect','analysissection','sectprop','sectionprop','section','designsect');if(iSec>=0&&iSt>=0&&col('label')>=0){const iL=col('label');D.forEach(r=>{if(r[iSec]==null)return;if(iU>=0&&r[iU]!=null)T.asg[String(r[iU])]=String(r[iSec]);T.asg[String(r[iSt])+'|'+String(r[iL])]=String(r[iSec])});T.tabs.push('Asignación de secciones');return true}
+ const iX=col('x'),iY=col('y'),iZ=col('z');if(iX>=0&&iY>=0&&iZ>=0&&iU>=0){D.forEach(r=>{if(r[iU]!=null)T.pts[String(r[iU])]=[num(r[iX])*uf(iX),num(r[iY])*uf(iY),num(r[iZ])*uf(iZ)].map(v=>+v.toFixed(4))});T.tabs.push('Coordenadas de puntos');return true}
+ const iFc=col('fc'),iMat=col('material','name');if(iFc>=0&&iMat>=0){D.forEach(r=>{if(r[iMat]!=null&&r[iFc]!=null)T.fcm[String(r[iMat])]=+ustress(U&&U[iFc],num(r[iFc])).toFixed(1)});T.tabs.push('Concreto');return true}
+ const iFy=col('fy');if(iFy>=0&&iMat>=0){const r=D.find(q=>q[iFy]!=null);if(r)T.fy=Math.round(ustress(U&&U[iFy],num(r[iFy])));T.tabs.push('Acero de refuerzo');return true}
+ const iH=col('height'),iNm=col('name','story');if(iH>=0&&iNm>=0){D.forEach(r=>{if(r[iNm]!=null&&num(r[iH])>0)T.st.push({n:String(r[iNm]),h:num(r[iH])*uf(iH)})});T.tabs.push('Pisos');return true}
+ if(col('selfweightmultiplier','selfwtmult','selfwtmultiplier')>=0&&col('type')>=0&&col('name')>=0){const a=col('name'),b=col('type');D.forEach(r=>{if(r[a]!=null)T.pat[String(r[a])]=String(r[b]??'')});T.tabs.push('Patrones de carga');return true}
+ return false}
+function etGuess(n,T){let u=n.toUpperCase().replace(/\s+/g,'');const pt=(T.pat[n]||'').toLowerCase();
+ if(u.startsWith('~')||/MODAL|DRIF|DERIV|DESPL|COMB|ENV|DISE|SERV|\d\.\d|\(/.test(u))return'';
+ u=u.replace(/(POS|NEG|[+\-])+$/,'');const xy=()=>/Y/.test(u)&&!/X/.test(u)?'SY':/X/.test(u)&&!/Y/.test(u)?'SX':'';
+ if(/seism|quake/.test(pt))return xy();if(/dead/.test(pt))return'D';if(/live/.test(pt))return'L';
+ if(/SISMO|SIS|EQ|SPEC|ESPEC|DIN|EST|^S[DE]?[-_]?[XY]|^E[-_]?[XY]|^Q[XY]/.test(u))return xy();
+ if(/^(DEAD|CM|D|PP|PESO|PESOPROPIO|SD|SCP|SUPERDEAD|SUPERIMPOSED|CMUERTA|MUERTA|CARGAMUERTA|ACABADOS?|TABIQUERIA|TAB)\d*$/.test(u))return'D';
+ if(/^(LIVE|CV|L|VIVA|CVIVA|CARGAVIVA|SC|S\/C|LR|CVT|TECHO|CVTECHO|LIVEROOF|ROOFLIVE)\d*$/.test(u))return'L';return''}
+function etKind(n,T){const ct=(T.ctype[n]||'').toLowerCase(),u=n.toUpperCase();if(n.trim().startsWith('~')||/modal|eigen|ritz/.test(ct)||/^MODAL/.test(u))return'X';
+ if(/comb/.test(ct))return'K';if(!Object.keys(T.ctype).length&&etGuess(n,T)===''&&/COMB|ENV|DISE|\d\.\d|\(|\+.+/.test(u))return'K';return'C'}
+function etAgg(E){const g={D:[],L:[],SX:[],SY:[]};Object.entries(E.map).forEach(([c,k])=>{if(g[k])g[k].push(c)});E.casos=g;LOTE=null;E.ksel=E.ksel||{};
+ E.frames.forEach(f=>{if(!f.fc)return;f.f={};for(const k in g){const ls=g[k].map(c=>f.fc[c]).filter(Boolean);if(!ls.length)continue;const m=Math.min(...ls.map(a=>a.length));f.f[k]=Array.from({length:m},(_,i)=>[ls[0][i][0],...[1,2,3,4,5,6].map(j=>+(k[0]==='S'?Math.max(...ls.map(a=>Math.abs(a[i][j]))):ls.reduce((s2,a)=>s2+a[i][j],0)).toFixed(3))])}});
+ const sel=E.mode==='combos'?(E.kl||[]).filter(c=>E.ksel[c]):[];
+ E.frames.forEach(f=>{f.K=[];if(!f.fk)return;sel.forEach(c=>{const st=f.fk[c];if(!st)return;const ks=Object.keys(st);ks.forEach(sp=>f.K.push({n:ks.length>1&&sp?`${c} (${sp})`:c,r:st[sp]}))})})}
+function etBuild(T,name){const ids=new Set([...Object.keys(T.fr),...Object.keys(T.con)]),frames=[],cases=new Set(),used=new Set();
+ ids.forEach(id=>{const a=T.fr[id],c=T.con[id],f={id,lab:a?a.lab:c.lab,st:a?a.st:c.st,t:a?a.t:c.kind,ang:(c&&c.ang)||0};f.sec=T.asg[id]||T.asg[f.st+'|'+f.lab]||'';if(f.sec)used.add(f.sec);
+  if(c&&T.pts[c.i]&&T.pts[c.j]){f.p1=T.pts[c.i];f.p2=T.pts[c.j];const hz=Math.hypot(f.p2[0]-f.p1[0],f.p2[1]-f.p1[1]);f.t=hz<1e-3?'C':Math.abs(f.p2[2]-f.p1[2])<1e-3?'V':'O'}
+  if(a){f.fc={};Object.entries(a.raw).forEach(([cs,steps])=>{const L=Object.values(steps);cases.add(cs);f.fc[cs]=L.length===1?L[0]:Array.from({length:Math.min(...L.map(q=>q.length))},(_,i)=>[L[0][i][0],...[1,2,3,4,5,6].map(j=>L.map(q=>q[i][j]).reduce((m,v)=>Math.abs(v)>Math.abs(m)?v:m,0))])})}
+  frames.push(f)});
+ const secciones={};used.forEach(n=>{const q=T.sec[n];secciones[n]=q?{b:q.b,h:q.h,mat:q.mat,fc:T.fcm[q.mat]||null}:{b:null,h:null}});
+ let pisos=[];if(T.pisos&&T.pisos.length)pisos=T.pisos;else if(T.st.length){let z=0;pisos=T.st.slice().reverse().map(q=>({n:q.n,z:+(z+=q.h).toFixed(3)}))}else{const m={};frames.forEach(f=>{if(f.t==='V'&&f.p1)m[f.st]=f.p1[2]});pisos=Object.entries(m).map(([n,z])=>({n,z})).sort((x,y)=>x.z-y.z)}
+ const fcs=Object.values(secciones).map(q=>q.fc).filter(Boolean),map={},kl=[],hid=[];[...cases].forEach(c=>{const k=etKind(c,T);if(k==='X')hid.push(c);else if(k==='K')kl.push(c);else map[c]=etGuess(c,T)});
+ frames.forEach(f=>{const a=T.fr[f.id];if(!a)return;f.fk={};kl.forEach(c=>{if(a.raw[c])f.fk[c]=a.raw[c]})});const ksel={};kl.forEach(c=>ksel[c]=!/ENV|DRIF|DERIV|SERV|DESPL/i.test(c));const mode=(Object.values(map).includes('D')||!kl.length)?'casos':'combos';
+ return{fuente:'ETABS (tablas)',archivo:name,frames,secciones,pisos,kl,hid,ksel,mode,design:T.design||null,version:T.version||'',live:!!T.design,materiales:{fc:fcs.length?fcs.sort((x,y)=>fcs.filter(v=>v===x).length-fcs.filter(v=>v===y).length).pop():null,fy:T.fy},map,tabs:T.tabs.slice()}}
+function etApply(T,name){ETT=T;const o=etBuild(T,name);if(!o.frames.length){toast('Tabla agregada: '+T.tabs.join(', ')+'. Falta la tabla de fuerzas (Element Forces – Columns / Beams).',6000);return}loadEtabs(o)}
+document.addEventListener('change',async e=>{const t=e.target;
+ if(t.id==='etPick'){if(t.value){const[k,id]=[t.value.slice(0,2),t.value.slice(3)];SEL={t:k,id};refreshModel(false)}return}
+ if(t.id==='etMode'){ET.mode=t.value;etAgg(ET);buildSide('modelo');recompute();selInfo();toast(t.value==='combos'?'Se usarán las combinaciones de ETABS marcadas. Vuelva a enviar los elementos a diseño.':'Se usarán las combinaciones de la norma.',4500);return}
+ if(t.dataset&&t.dataset.kc!==undefined){ET.ksel[t.dataset.kc]=t.checked;etAgg(ET);recompute();return}
+ if(t.dataset&&t.dataset.map!==undefined){ET.map[t.dataset.map]=t.value;etAgg(ET);recompute();selInfo();toast('Casos actualizados. Vuelva a enviar los elementos a diseño para usar los nuevos valores.',4500);return}
+ if(t.id!=='fEtabs')return;const files=[...t.files];if(!files.length)return;
+ try{if(/\.json$/i.test(files[0].name)){ETT=null;loadEtabs(JSON.parse(await files[0].text()))}
+  else{if(!window.XLSX)throw new Error('No se pudo cargar el lector de Excel.');const T=ettNew();let n=0;for(const f of files){const wb=XLSX.read(await f.arrayBuffer(),{type:'array'});wb.SheetNames.forEach(sn=>{if(etTable(XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,raw:true,defval:null}),T))n++})}
+   if(!n)throw new Error('No se reconoció ninguna tabla de ETABS en el archivo.');etApply(T,files[0].name)}}
+ catch(err){console.error(err);toast('No se pudo importar: '+err.message,6000)}t.value=''});
+document.addEventListener('click',e=>{const ka=e.target.closest('[data-kall]');if(ka&&ET){(ET.kl||[]).forEach(c=>ET.ksel[c]=ka.dataset.kall==='1');etAgg(ET);buildSide('modelo');recompute()}});
+document.addEventListener('click',e=>{if(e.target.id!=='bEtPaste')return;const ta=$('#etPaste');if(!ta||!ta.value.trim())return toast('Pegue primero la tabla copiada de ETABS (con encabezados).');
+ const cv=c=>{const q=c.trim();if(/^-?[\d.,]+(e[-+]?\d+)?$/i.test(q)&&/\d/.test(q)){const v=parseFloat(q.includes(',')&&!q.includes('.')?q.replace(',','.'):q.replace(/,/g,''));return isNaN(v)?q:v}return q===''?null:q};
+ const rows=ta.value.split(/\r?\n/).map(l=>l.split('\t').map(cv));const T=ETT||ettNew();if(!etTable(rows,T))return toast('No reconocí la tabla. Cópiela desde ETABS incluyendo la fila de encabezados.',6000);etApply(T,(ET&&ETT&&ET.archivo)||'Tablas pegadas de ETABS')});
+
+/* ---- Conector local (ETABS en vivo) ---- */
+async function liveRead(){const bs=[$('#bLive'),$('#bLive2')].filter(Boolean);bs.forEach(b=>{b.disabled=true;b.dataset.t=b.textContent;b.textContent='Leyendo ETABS…'});
+ try{let r;try{r=await fetch(API+'/api/leer',{cache:'no-store'})}catch(e){throw new Error(LOCAL?'el conector no responde':'no encontré el conector. Abre INICIAR.bat (con ETABS abierto) y permite el acceso a la red local si el navegador lo pide')}const T=await r.json();LIVE=true;if(!r.ok||T.ok===false)throw new Error(T.msg||('HTTP '+r.status));
+  etApply(T,T.archivo);if(T.sin_resultados)toast('El modelo no tiene resultados: corre el análisis en ETABS (F5) y vuelve a leer.',7000);
+  else if(T.design&&!Object.keys(T.design.cols).length&&!Object.keys(T.design.beams).length)setTimeout(()=>toast('Modelo leído. ETABS aún no tiene diseño de concreto: si lo corres, la app mostrará su acero requerido para comparar.',6000),4600)}
+ catch(e){toast('No se pudo leer ETABS: '+e.message,8000)}finally{[$('#bLive'),$('#bLive2')].filter(Boolean).forEach(b=>{b.disabled=false;b.textContent=b.dataset.t||'🔌 Leer de ETABS'})}}
+async function liveWrite(tipos){if(!tipos.length)return;const send=async un=>{const r=await fetch(API+'/api/armado',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({tipos,desbloquear:un})});return r.json()};
+ if(!confirm(`Se escribirá el refuerzo en ${tipos.length} sección(es) de columna de ETABS:\n${tipos.map(t=>'• '+t.sec+': '+t.txt).join('\n')}\n\n¿Continuar?`))return;
+ try{let q=await send(false);if(q.bloqueado){if(!confirm(q.msg+'\n\n¿Desbloquear el modelo y escribir el armado?'))return;q=await send(true)}
+  if(q.ok===false&&q.msg&&!q.errores)throw new Error(q.msg);
+  toast((q.hechos?.length?`Armado escrito en ETABS: ${q.hechos.join(', ')}.`:'')+(q.errores?.length?' Errores: '+q.errores.join(' | '):'')+(q.desbloqueado?' Vuelve a correr el análisis y el diseño en ETABS.':''),9000)}
+ catch(e){toast('No se pudo escribir en ETABS: '+e.message,8000)}}
+const loteLive=T=>({sec:T.sec,rot:T.rot,nx:T.c.nx,ny:T.c.ny,db:dbar(T.c.dc),de:dbar(S.lote.est),rec:S.lote.rec,s:T.so,legsX:T.legsX,legsY:T.legsY,txt:`${4+2*T.c.nx+2*T.c.ny}Ø${T.c.dc}, □Ø${S.lote.est}@${sfmt(T.so)} en Lo`});
+document.addEventListener('click',e=>{const id=e.target.id;if(id==='bLive'||id==='bLive2')liveRead();
+ const w=e.target.closest('[data-lw]');if(w&&LOTE){const v=w.dataset.lw;liveWrite((v==='all'?LOTE.types:[LOTE.types[+v]]).filter(T=>!T.err).map(loteLive))}});
+const etDes=id=>ET&&ET.design?ET.design.cols[id]||ET.design.beams[id]||null:null;
+function etDesTxt(d,col){if(!d)return'';if(col)return d.opt===2?`ETABS (verificación): D/C = ${fx(d.ratio)}`:`ETABS requiere As = ${fx(d.As)} cm²`+(d.err?` <span class="warn">(${esc(d.err)})</span>`:'');return`ETABS requiere As sup = ${fx(d.top)} · inf = ${fx(d.bot)} cm²`+(d.err?` <span class="warn">(${esc(d.err)})</span>`:'')}
+
+/* ---- Cuadro de columnas (lote por tipo de sección) ---- */
+function colCands(b,h,rec,est){const out=[],dbe=dbar(est);for(const d of ['5/8"','3/4"','1"']){const db=dbar(d),cv=rec+dbe,sx=b-2*cv-db,sy=h-2*cv-db,lo=L=>Math.max(0,Math.ceil(L/(15+db)-1e-9)-1),hi=L=>Math.max(0,Math.floor(L/(db+Math.max(4,1.5*db))+1e-9)-1);
+  for(let nx=lo(sx);nx<=hi(sx);nx++)for(let ny=lo(sy);ny<=hi(sy);ny++)out.push({dc:d,dx:d,dy:d,nx,ny,As:(4+2*nx+2*ny)*Abar(d)})}return out.sort((x,y)=>x.As-y.As)}
+function loteCompute(){const N=NORMAS[S.norma],P=S.lote,by={};ET.frames.forEach(f=>{if(f.t==='C')(by[f.sec||'(sin sección)']=by[f.sec||'(sin sección)']||[]).push(f)});
+ return Object.keys(by).sort().map(sec=>{const fr=by[sec],d0=etColData(fr[0]),T={sec,n:fr.length,b:d0.b,h:d0.h};if(!d0.b){T.err='Sección no rectangular o sin dimensiones: agregue la tabla de secciones o diséñela a mano.';return T}
+  const dem=[];fr.forEach(f=>{const d=etColData(f);if(d.has)d.ends.forEach(cs=>dem.push({f,cs,hn:d.hn}))});if(!dem.length){T.err='Sin fuerzas para este tipo.';return T}
+  const ev=(c,list)=>{const C={b:T.b,h:T.h,rec:P.rec,est:P.est,...c,hn:1},sf=colSurface(C,colBars(C),S.fc,S.fy,N.phiC);let w={dcr:-1};const per={};
+   for(const q of list){C.hn=q.hn;const cb=colCombos(q.cs,N);colSlender(C,cb,q.cs,S.fc);let m=0,mc=null;for(const k of cb){const v=k.unst?9:dcrOf(sf,k);if(v>m){m=v;mc=k}}q.d=m;per[q.f.id]=Math.max(per[q.f.id]||0,m);if(m>w.dcr)w={dcr:m,q,c:mc}}return{w,per}};
+  const Ag=T.b*T.h;let cs=colCands(T.b,T.h,P.rec,P.est);const inr=cs.filter(c=>c.As/Ag>=0.01&&c.As/Ag<=(P.rmax||4)/100);if(inr.length)cs=inr;if(!cs.length){T.err='La sección es muy pequeña para alojar el refuerzo.';return T}
+  let r=ev(cs[0],dem),ch=cs[0];if(r.w.dcr>1){const crit=dem.slice().sort((x,y)=>y.d-x.d).slice(0,12);ch=null;for(let i=1;i<cs.length;i++){if(ev(cs[i],crit).w.dcr>1)continue;const r2=ev(cs[i],dem);if(r2.w.dcr<=1){ch=cs[i];r=r2;break}}if(!ch){ch=cs[cs.length-1];r=ev(ch,dem)}}
+  const q=r.w.q,C={b:T.b,h:T.h,rec:P.rec,est:P.est,dc:ch.dc,dx:ch.dx,dy:ch.dy,nx:ch.nx,ny:ch.ny,hn:q.hn},Rc=colDesign(C,q.cs,N,S.fc,S.fy);
+  const etq=ET.design?fr.map(f=>ET.design.cols[f.id]).filter(q=>q&&q.opt!==2):[];Object.assign(T,{rot:etRot(fr[0]),so:Rc.tr.so,legsX:Rc.tr.legsX,legsY:Rc.tr.legsY,govId:q.f.id,etAs:etq.length?Math.max(...etq.map(z=>z.As)):null,c:ch,rho:ch.As/Ag,dcr:r.w.dcr,gov:{lab:q.f.lab||q.f.id,st:q.f.st,combo:r.w.c?r.w.c.n:''},cs:q.cs,hn:q.hn,tr:Rc.tr.txt,bad:r.w.dcr>1||Rc.msgs.some(m=>m[0]==='bad'),per:fr.map(f=>({lab:f.lab||f.id,st:f.st,d:r.per[f.id]})).sort((x,y)=>(y.d||0)-(x.d||0))});return T})}
+const loteKey=()=>JSON.stringify([S.norma,S.fc,S.fy,S.sis,S.lote,ET.archivo,ET.frames.length,ET.map||0]);
+function loteTable(btn){return`<table class="t"><tr><th class="l">Tipo (sección ETABS)</th><th>b × h (cm)</th><th>N° col.</th><th>Refuerzo</th><th>ρ (%)</th><th>D/C máx</th><th>Columna crítica</th><th class="l">Combinación</th><th class="l">Estribos</th>${LOTE.types.some(T=>T.etAs)?'<th>As app / ETABS (cm²)</th>':''}${btn?'<th></th>':''}</tr>${LOTE.types.map((T,i)=>T.err?`<tr><td class="l"><b>${esc(T.sec)}</b></td><td>${T.b?T.b+' × '+T.h:'—'}</td><td>${T.n}</td><td colspan="${(btn?7:6)+(LOTE.types.some(T=>T.etAs)?1:0)}" class="warn l">${esc(T.err)}</td></tr>`:`<tr><td class="l"><b>${esc(T.sec)}</b></td><td>${T.b} × ${T.h}</td><td>${T.n}</td><td><b>${4+2*T.c.nx+2*T.c.ny}Ø${T.c.dc}</b></td><td>${(T.rho*100).toFixed(2)}</td><td class="${T.bad?'bad':'ok'}">${fx(T.dcr)}${T.bad?' ✖':''}</td><td>${esc(T.gov.lab)} – ${esc(T.gov.st)}</td><td class="l">${esc(T.gov.combo)}</td><td class="l mono" style="font-size:11px">${esc(T.tr)}</td>${LOTE.types.some(T=>T.etAs)?(()=>{const a=(4+2*T.c.nx+2*T.c.ny)*Abar(T.c.dc);return`<td class="${T.etAs&&a<T.etAs*0.97?'warn':''}">${fx(a,1)} / ${T.etAs?fx(T.etAs,1):'—'}</td>`})():''}${btn?`<td><button class="btn" data-lote="${i}">Ver detalle →</button>${LIVE&&ET.live?` <button class="btn sec" data-lw="${i}" title="Escribir este armado en la sección de ETABS">→ ETABS</button>`:''}</td>`:''}</tr>`).join('')}</table>`}
+function renderLote(){const el=$('#m-lote');if(!ET){el.innerHTML=`<div class="card"><h3>Cuadro de columnas</h3><p>Primero importe los datos de ETABS en la pestaña <b>Modelo 3D</b>. Aquí se diseñan de una sola vez todas las columnas, agrupadas por tipo de sección (C-1, C-2, C-3…).</p></div>`;return}
+ if(!LOTE||LOTE.key!==loteKey())LOTE={key:loteKey(),types:loteCompute()};const nb=LOTE.types.filter(T=>T.bad||T.err).length;
+ el.innerHTML=`<div class="card"><h3>Cuadro de columnas — ${LOTE.types.length} tipos, ${LOTE.types.reduce((a,T)=>a+T.n,0)} columnas<span class="sp">${NORMAS[S.norma].name} · f'c=${S.fc} · fy=${S.fy}</span></h3>${msgsHTML([nb?['bad',`${nb} tipo(s) requieren atención (aumentar sección o completar datos).`]:['ok','Todos los tipos cumplen con el refuerzo propuesto.']])}<div class="dwwrap" style="margin-top:8px">${loteTable(true)}</div>${LIVE&&ET.live?'<div class="btns"><button class="btn" data-lw="all">🔌 Enviar todo el cuadro a ETABS</button></div><p class="note">Escribe el refuerzo en las secciones de columna de ETABS (modo verificación) para que ETABS las revise con su propio diseño.</p>':''}
+ <p class="note">Para cada tipo se busca el menor refuerzo (cuantía entre 1 % y ${S.lote.rmax} %, barras a no más de 15 cm) que cumple flexocompresión biaxial con esbeltez en <b>todas</b> las columnas de ese tipo, en ambos extremos y con todas las combinaciones. Los estribos corresponden a la columna crítica.</p></div>
+ <div class="card"><h3>Verificación columna por columna</h3>${LOTE.types.filter(T=>!T.err).map(T=>`<details><summary>${esc(T.sec)} — ${T.n} columnas (D/C máx ${fx(T.dcr)})</summary><table class="t" style="margin:6px 0 10px"><tr><th>Columna</th><th>Piso</th><th>D/C</th><th>Estado</th></tr>${T.per.map(q=>`<tr><td>${esc(q.lab)}</td><td>${esc(q.st)}</td><td>${q.d==null?'—':fx(q.d)}</td><td class="${q.d==null?'warn':q.d>1?'bad':'ok'}">${q.d==null?'sin fuerzas':q.d>1?'NO CUMPLE':'CUMPLE'}</td></tr>`).join('')}</table></details>`).join('')}</div>`}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-lote]');if(!b||!LOTE)return;const T=LOTE.types[+b.dataset.lote];
+ Object.assign(S.col,{etId:T.govId||'',nombre:`${T.sec} — crítica ${T.gov.lab} ${T.gov.st}`,b:T.b,h:T.h,rec:S.lote.rec,est:S.lote.est,dc:T.c.dc,nx:T.c.nx,dx:T.c.dx,ny:T.c.ny,dy:T.c.dy,hn:T.hn,etabs:`tipo ${T.sec}, ${T.gov.lab} – ${T.gov.st}`,cases:structuredClone(T.cs)});
+ ['nombre','b','h','hn'].forEach(k=>ETK.add('col.'+k));['D','L','SX','SY'].forEach(c=>['p','mx','my','v'].forEach(q=>ETK.add(`col.cases.${c}.${q}`)));buildSide('col');recompute();goto('col')});
+
+/* ============================================================
+   FORMULARIOS
+   ============================================================ */
+const barOpts=Object.keys(BARS).map(k=>[k,'Ø'+k]);
+const FORMS={
+ modelo:[['Geometría del edificio',[['model.pisos','N° de pisos','n'],['model.hp','Altura de entrepiso (m)','n'],['model.sx','Luces en X (m)','t'],['model.sy','Luces en Y (m)','t']]],
+   ['Secciones típicas',[['model.vb','Viga b (cm)','n'],['model.vh','Viga h (cm)','n'],['model.cb','Columna b (dir. X, cm)','n'],['model.ch','Columna h (dir. Y, cm)','n']]],
+   ['Cargas de gravedad',[['model.losa','Losa','s',[['Y','Aligerado en Y (carga a vigas X)'],['X','Aligerado en X (carga a vigas Y)'],['2D','Losa en 2 direcciones']]],['model.cm','CM losa+acab.+tab. (t/m²)','n'],['model.cv','CV (t/m²)','n']]]],
+ viga:[['Identificación',[['viga.nombre','Nombre','tw'],['viga.ejes','Ejes (etiquetas)','t']]],
+   ['Sección',[['viga.b','b (cm)','n'],['viga.h','h (cm)','n'],['viga.rec','Recubrimiento libre (cm)','n'],['viga.cw','Ancho de apoyo/columna (cm)','n']]],
+   ['Refuerzo',[['viga.est','Estribo','s',barOpts],['viga.sup','Barra superior','s',barOpts],['viga.inf','Barra inferior','s',barOpts],['viga.sism','Requisitos sísmicos (confinamiento)','c']]],
+   ['Tramos y apoyos',[['viga.luces','Luces entre ejes (m)','t'],['viga.izq','Extremo izquierdo','s',[['emp','Empotrado'],['art','Articulado']]],['viga.der','Extremo derecho','s',[['emp','Empotrado'],['art','Articulado']]]]],
+   ['Cargas (por tramo o única)',[['viga.wd','wCM (t/m)','t'],['viga.wl','wCV (t/m)','t'],['viga.pp','Sumar peso propio de la viga','c'],['viga.ms','Momento sísmico en apoyos Ms (t·m)','n']]]],
+ col:[['Identificación',[['col.nombre','Nombre','tw'],['col.hn','Altura libre hn (m)','n'],['col.vh','Peralte de vigas (cm)','n']]],
+   ['Sección',[['col.b','b (dir. X, cm)','n'],['col.h','h (dir. Y, cm)','n'],['col.rec','Recubrimiento libre (cm)','n'],['col.est','Estribo','s',barOpts]]],
+   ['Acero longitudinal',[['col.dc','Esquinas (4)','s',barOpts],['col.nx','Barras intermedias caras X (c/cara)','n'],['col.dx','Ø intermedias X','s',barOpts],['col.ny','Barras intermedias caras Y (c/cara)','n'],['col.dy','Ø intermedias Y','s',barOpts]]]],
+ zap:[['Identificación',[['zap.nombre','Nombre','tw']]],
+   ['Cargas de servicio',[['zap.pd','PCM (t)','n'],['zap.pl','PCV (t)','n']]],
+   ['Momentos y sismo en la base (opcional)',[['zap.mgx','Gravedad Mx (t·m)','n'],['zap.mgy','Gravedad My (t·m)','n'],['zap.psx','Sismo X: P (t)','n'],['zap.mxsx','Sismo X: Mx (t·m)','n'],['zap.mysx','Sismo X: My (t·m)','n'],['zap.psy','Sismo Y: P (t)','n'],['zap.mxsy','Sismo Y: Mx (t·m)','n'],['zap.mysy','Sismo Y: My (t·m)','n']]],
+   ['Columna',[['zap.cb','b (cm)','n'],['zap.ch','h (cm)','n']]],
+   ['Suelo',[['zap.qa','q admisible (kg/cm²)','n'],['zap.df','Profundidad Df (m)','n'],['zap.gm','γ promedio (t/m³)','n'],['zap.sc','s/c sobre piso (t/m²)','n']]],
+   ['Concreto y acero',[['zap.fc',"f'c zapata (kg/cm²)",'n'],['zap.bar','Barra','s',barOpts],['zap.rec','Recubrimiento (cm)','n'],['zap.hmin','Peralte mínimo hz (cm)','n']]]],
+ memo:[['Datos del proyecto',[['proj.nombre','Proyecto','tw'],['proj.ubic','Ubicación','tw'],['proj.ing','Ingeniero responsable','tw'],['proj.cip','Colegiatura','tw'],['proj.obs','Observaciones / conclusiones','a']]]]
+};
+FORMS.lote=[['Parámetros del diseño en lote',[['lote.rec','Recubrimiento libre (cm)','n'],['lote.est','Estribo','s',barOpts],['lote.rmax','Cuantía máxima (%)','n']]]];
+const VDIS=new Set(['viga.luces','viga.izq','viga.der','viga.wd','viga.wl','viga.pp','viga.ms']);
+const fAt=k=>(ETK.has(k)?' class="et"':'')+((S.viga.etabs&&VDIS.has(k))?' disabled':'');
+function fieldHTML([k,l,t,opts]){const v=getP(S,k),a=fAt(k);
+ if(t==='s')return`<div class="f"><label>${l}</label><select data-k="${k}"${a}>${opts.map(([x,b])=>`<option value="${esc(x)}"${x===v?' selected':''}>${esc(b)}</option>`).join('')}</select></div>`;
+ if(t==='c')return`<div class="f chk"><input type="checkbox" data-k="${k}"${v?' checked':''}${a}><label>${l}</label></div>`;
+ if(t==='a')return`<div class="f w"><label>${l}</label><textarea rows="5" data-k="${k}">${esc(v)}</textarea></div>`;
+ if(t==='tw')return`<div class="f w"><label>${l}</label><input type="text" data-k="${k}" value="${esc(v)}"${a}></div>`;
+ return`<div class="f"><label>${l}</label><input type="${t==='n'?'number':'text'}" step="any" data-k="${k}" value="${esc(v)}"${a}></div>`}
+function buildSide(id){let h='';const forms=FORMS[id].map(([lg,fs])=>`<fieldset><legend>${lg}</legend>${fs.map(fieldHTML).join('')}</fieldset>`).join('');
+ if(id==='modelo'&&ET){const nC=ET.frames.filter(f=>f.t==='C').length,nV=ET.frames.filter(f=>f.t==='V').length,cs=ET.casos||{};
+  const opt=(t,k)=>ET.frames.filter(f=>f.t===t).sort((x,y)=>(x.st+x.lab).localeCompare(y.st+y.lab,undefined,{numeric:true})).slice(0,3000).map(f=>`<option value="${k}|${esc(f.id)}">${esc(f.st)} · ${esc(f.lab||f.id)} · ${esc(f.sec||'')}</option>`).join('');
+  const grp=[['','— ignorar —'],['D','CM'],['L','CV'],['SX','Sismo X'],['SY','Sismo Y']];
+  const row=c=>`<tr><td class="l">${esc(c)}</td><td><select data-map="${esc(c)}">${grp.map(([v,n])=>`<option value="${v}"${ET.map[c]===v?' selected':''}>${n}</option>`).join('')}</select></td></tr>`;
+  const mapUI=ET.map?(()=>{const cs2=Object.keys(ET.map),act=cs2.filter(c=>ET.map[c]),ign=cs2.filter(c=>!ET.map[c]),kl=ET.kl||[];
+   let q=`<div class="f w" style="margin-top:8px"><label>¿Qué combinaciones usar para diseñar?</label><select id="etMode"><option value="casos"${ET.mode!=='combos'?' selected':''}>Las de la norma, armadas con los casos</option><option value="combos"${ET.mode==='combos'?' selected':''}${kl.length?'':' disabled'}>Las combinaciones de mi modelo ETABS${kl.length?' ('+kl.length+')':' (no vienen en el Excel)'}</option></select></div>`;
+   if(ET.mode==='combos')q+=`<p class="note" style="margin:4px 0">Marque solo las de diseño. Evite las envolventes: sus máximos no son simultáneos.</p><div class="btns"><button class="btn sec" data-kall="1">Todas</button><button class="btn sec" data-kall="0">Ninguna</button></div><div style="max-height:240px;overflow:auto;margin-top:4px;border:1px solid #2b3a55;border-radius:4px;padding:2px 6px">${kl.map(c=>`<label class="f chk" style="margin:3px 0"><input type="checkbox" data-kc="${esc(c)}"${ET.ksel[c]?' checked':''}><span>${esc(c)}</span></label>`).join('')}</div>`;
+   q+=`<table class="t" style="margin-top:8px"><tr><th class="l">Caso de carga</th><th>Usar como</th></tr>${act.map(row).join('')||'<tr><td colspan="2" class="warn">Ningún caso asignado</td></tr>'}</table>${ign.length?`<details style="margin-top:4px"><summary>${ign.length} caso(s) sin usar — revisar</summary><table class="t">${ign.map(row).join('')}</table></details>`:''}${(ET.hid||[]).length?`<p class="note">Ocultos ${ET.hid.length} casos modales o internos (~).</p>`:''}<p class="note">${ET.mode==='combos'?'Los casos se usan solo para deflexiones, esbeltez, corte por capacidad y zapatas.':'La app arma las combinaciones de la norma con estos casos.'}</p>`;return q})()
+   :`<table class="t" style="margin-top:6px"><tr><th>Grupo</th><th class="l">Casos de ETABS</th></tr>${[['D','CM'],['L','CV'],['SX','Sismo X'],['SY','Sismo Y']].map(([k,n])=>`<tr><th>${n}</th><td class="l">${esc((cs[k]||[]).join(', ')||'—')}</td></tr>`).join('')}</table>`;
+  h=`<fieldset class="etbox"><legend>Modelo importado de ETABS</legend><div class="selinfo"><b>${esc(ET.archivo||'Modelo ETABS')}</b><br>${ET.live?'<span class="ok">● En vivo</span> · ':''}${ET.version?'ETABS '+esc(ET.version)+' · ':''}${(ET.pisos||[]).length} pisos · ${nC} columnas · ${nV} vigas<br>f'c = ${S.fc} · fy = ${S.fy} kg/cm²${ET.tabs?'<br><span class="note">Tablas: '+esc(ET.tabs.join(', '))+'</span>':''}${mapUI}</div>
+  <div class="f w" style="margin-top:8px"><label>Elegir elemento (o haga clic en el 3D)</label><select id="etPick"><option value="">— columna o viga —</option><optgroup label="Columnas">${opt('C','ec')}</optgroup><optgroup label="Vigas">${opt('V','ev')}</optgroup></select></div>
+  <div class="btns"><button class="btn" data-goto="lote">📋 Diseñar todas las columnas</button>${LOCAL||WEB?'<button class="btn" id="bLive2">🔌 Volver a leer</button>':''}<button class="btn sec" id="bEtabs2">${LOCAL||WEB?'Subir Excel':'Reimportar'}</button><button class="btn sec" id="bEtOff">Quitar ETABS</button></div>${ET.map?'<div class="f w" style="margin-top:8px"><label>Agregar otra tabla copiada de ETABS</label><textarea class="paste" id="etPaste" placeholder="Ctrl+V aquí"></textarea></div><div class="btns"><button class="btn sec" id="bEtPaste">Agregar tabla pegada</button></div>':''}</fieldset>`}
+ else if(id==='modelo'&&LOCAL)h=`<fieldset class="etbox"><legend>Conectado a ETABS</legend><div class="selinfo" id="liveInfo">Comprobando ETABS…</div><ol class="steps"><li>Abre tu modelo en ETABS y corre el análisis (y si quieres, el diseño de concreto).</li><li>Pulsa <b>Leer de ETABS</b>.</li></ol><div class="btns"><button class="btn" id="bLive2">🔌 Leer de ETABS</button><button class="btn sec" id="bEtabs2">Subir Excel</button></div></fieldset>`+forms;
+ else if(id==='modelo')h=`<fieldset class="etbox"><legend>Traer datos de ETABS (sin programas)</legend><ol class="steps"><li>En ETABS, con el análisis corrido: <b>File → Export → ETABS Tables to Excel</b>.</li><li>Marque las tablas: <b>Element Forces – Columns</b>, <b>Element Forces – Beams</b>, <b>Frame Assignments – Section Properties</b> y <b>Frame Section Property Definitions – Concrete Rectangular</b>.</li><li>Para ver el 3D agregue: <b>Point Object Connectivity</b>, <b>Column Object Connectivity</b> y <b>Beam Object Connectivity</b>.</li><li>Suba aquí el Excel.</li></ol><div class="btns"><button class="btn" id="bEtabs2">⚡ Subir Excel de ETABS</button>${WEB?'<button class="btn sec" id="bLive2">🔌 Leer de ETABS (conector)</button>':''}</div>${WEB?'<p class="note">Con el conector abierto en esta PC (INICIAR.bat), lee el modelo directo de ETABS sin Excel. <a href="conector/StructuralDesign_Conector_ETABS.zip" style="color:#34d399">Descargar el conector</a></p>':''}<div class="f w" style="margin-top:8px"><label>…o pegue una tabla copiada desde ETABS (con encabezados)</label><textarea class="paste" id="etPaste" placeholder="Ctrl+V aquí"></textarea></div><div class="btns"><button class="btn sec" id="bEtPaste">Agregar tabla pegada</button></div></fieldset>`+forms;
+ else if(id==='lote')h=`<fieldset class="etbox"><legend>Diseño de todas las columnas</legend><div class="selinfo">Agrupa las columnas de ETABS por <b>tipo de sección</b> (C-1, C-2, C-3…) y propone un armado único por tipo que cumple en todos los pisos.</div></fieldset>`+forms;
+ else h=forms;
+ if(id==='viga'&&S.viga.etabs)h=`<fieldset class="etbox"><legend>Vinculada a ETABS</legend><div class="selinfo">Fuerzas internas de <b>${esc(S.viga.etabs.src)}</b>. Las luces y cargas manuales quedan desactivadas.</div><div class="btns"><button class="btn sec" id="bVigaManual">Usar cargas manuales</button></div></fieldset>`+h;
+ if(id==='modelo')h+=`<fieldset><legend>Elemento seleccionado</legend><div id="selInfo" class="selinfo"></div></fieldset>`;
+ if(id==='col')h=h+`<fieldset${S.col.etabs?' class="etbox"':''}><legend>Cargas por caso (servicio)${S.col.etabs?' — ETABS':''}</legend><table class="t cases"><tr><th>Caso</th><th>P (t)</th><th>Mx (t·m)</th><th>My (t·m)</th><th>V (t)</th></tr>${['D','L','SX','SY'].map(c=>`<tr><th>${{D:'CM',L:'CV',SX:'SX',SY:'SY'}[c]}</th>${['p','mx','my','v'].map(f=>`<td><input type="number" step="any" data-k="col.cases.${c}.${f}" value="${S.col.cases[c][f]}"${fAt(`col.cases.${c}.${f}`)}></td>`).join('')}</tr>`).join('')}</table><p class="note">${S.col.cases.K&&S.col.cases.K.length?'<b>Se verifican '+S.col.cases.K.length+' combinaciones de ETABS</b> (ambos extremos); estos casos solo se usan para esbeltez y corte. ':''}${S.col.etabs?'Origen: '+esc(S.col.etabs)+'. ':''}Mx: momento alrededor del eje X (comprime la cara +Y). Las combinaciones se generan según la norma elegida.</p></fieldset>`;
+ if(id==='memo')h+=`<fieldset><legend>Exportar</legend><div class="btns"><button class="btn" id="bPdf">📥 Memoria en PDF</button><button class="btn sec" id="bDxf">📐 Planos DXF (AutoCAD)</button></div><p class="note" id="dlNote">Los planos DXF van en un .zip (vigas, columna y zapata, en cm). Ábrelos en AutoCAD/BricsCAD.</p></fieldset>`;
+ if(id==='viga'||id==='col'||id==='zap')h+=`<div class="btns"><button class="btn sec" data-goto="memo">Ver memoria de cálculo →</button></div>`;
+ $('#s-'+id).innerHTML=h}
+let tmr=null;
+document.addEventListener('input',e=>{const k=e.target.dataset?.k;if(!k)return;const el=e.target;ETK.delete(k);el.classList.remove('et');let v=el.type==='checkbox'?el.checked:el.type==='number'?(el.value===''?0:+el.value):el.value;setP(S,k,v);clearTimeout(tmr);tmr=setTimeout(()=>{recompute();if(k.startsWith('model.'))refreshModel(false);if(k.startsWith('lote.'))LOTE=null},140)});
+document.addEventListener('change',e=>{if(e.target.dataset?.k&&e.target.type==='checkbox'){recompute();}});
+
+/* ============================================================
+   RENDER POR PESTAÑA
+   ============================================================ */
+const msgsHTML=m=>`<div class="msgs">${m.map(([t,s])=>`<div class="${t}">${t==='ok'?'✔':t==='warn'?'⚠':'✖'} ${esc(s)}</div>`).join('')}</div>`;
+function renderViga(){const B=R.viga,el=$('#m-viga');if(B.err){el.innerHTML=`<div class="card bad">${B.err}</div>`;return}
+ const V=B.V;
+ el.innerHTML=`<div class="card"><h3>${esc(V.nombre)}<span class="sp">${B.etb?'<span class="pill ok">Fuerzas de ETABS</span> ':''}${B.N.name} · f'c=${B.fc} · fy=${B.fy} kg/cm²</span></h3>
+ <div class="kpis"><div class="kpi"><span>Peralte efectivo d (sup/inf)</span><b>${fx(B.dS,1)} / ${fx(B.dI,1)} cm</b></div><div class="kpi"><span>Mu⁻ máx</span><b>${fx(Math.max(...B.nodes.map(n=>n.Mneg)))} t·m</b></div><div class="kpi"><span>Mu⁺ máx</span><b>${fx(Math.max(...B.spans.map(s=>s.Mpos)))} t·m</b></div>${(()=>{const ids=B.etb&&B.etb.ids;if(!ids||!ET||!ET.design)return'';const q=ids.map(i=>ET.design.beams[i]).filter(Boolean);if(!q.length)return'';const t=Math.max(...q.map(x=>x.top)),bo=Math.max(...q.map(x=>x.bot)),at=Math.max(...B.nodes.map(n=>n.nTot*Abar(V.sup))),ab=Math.max(...B.spans.map(sp=>sp.nTot*Abar(V.inf)));return`<div class="kpi" style="border-left-color:#10b981"><span>ETABS As sup / inf máx (app: ${fx(at,1)} / ${fx(ab,1)})</span><b class="${at>=t*0.97&&ab>=bo*0.97?'ok':'warn'}">${fx(t,1)} / ${fx(bo,1)} cm²</b></div>`})()}<div class="kpi"><span>Corrido sup / inf</span><b>${B.nct}Ø${V.sup} / ${B.ncb}Ø${V.inf}</b></div><div class="kpi"><span>Estado</span><b class="${B.fail?'bad':'ok'}">${B.fail?'NO CUMPLE':'CUMPLE'}</b></div></div>
+ <div style="margin-top:8px">${msgsHTML(B.msgs)}</div></div>
+ <div class="card"><h3>Detallado – elevación<span class="sp">bastones cortados en el punto de inflexión + máx(d, 12db)</span></h3><div class="dwwrap">${toSVG(beamElevation(B),1400)}</div></div>
+ <div class="card"><h3>Secciones transversales</h3><div class="dwwrap">${toSVG(beamSections(B),Math.min(1400,110*B.n*3))}</div></div>
+ <div class="grid2 row"><div class="card"><h3>Envolvente de momentos</h3>${toSVG(beamDiagram(B,'M'),700)}</div><div class="card"><h3>Envolvente de cortantes</h3>${toSVG(beamDiagram(B,'V'),700)}</div></div>
+ <div class="card"><h3>Diseño por tramo</h3>${beamTable(B)}</div>`}
+function beamTable(B){const V=B.V;let h=`<table class="t"><tr><th>Tramo</th><th>Luz (m)</th><th>Mu⁻ izq (t·m)</th><th>Mu⁺ (t·m)</th><th>Mu⁻ der (t·m)</th><th>As⁻ izq / As⁺ / As⁻ der (cm²)</th><th>Armado sup. izq</th><th>Armado inf.</th><th>Armado sup. der</th><th>Vu (t)</th><th>φVc (t)</th><th>Estribos</th></tr>`;
+ B.spans.forEach((sp,k)=>{const nl=B.nodes[k],nr=B.nodes[k+1];h+=`<tr><td>${k+1}</td><td>${fx(sp.L)}</td><td>${fx(nl.Mneg)}</td><td>${fx(sp.Mpos)}</td><td>${fx(nr.Mneg)}</td><td>${fx(nl.Ad)} / ${fx(sp.Ad)} / ${fx(nr.Ad)}</td><td>${B.nct}Ø${V.sup}${nl.nb?` + ${nl.nb}Ø${V.sup}`:''}</td><td>${B.ncb}Ø${V.inf}${sp.nb?` + ${sp.nb}Ø${V.inf}`:''}</td><td>${B.nct}Ø${V.sup}${nr.nb?` + ${nr.nb}Ø${V.sup}`:''}</td><td>${fx(sp.est.Vu)}</td><td>${fx(sp.est.phiVc)}</td><td class="l mono" style="font-size:11px">${esc(sp.est.txt)}</td></tr>`});
+ h+=`</table><table class="t" style="margin-top:8px"><tr><th>Tramo</th><th>Vu análisis (t)</th><th>Vu capacidad (t)</th><th>Vu diseño (t)</th><th>Δ CV (cm)</th><th>L/360</th><th>Δ diferida + CV (cm)</th><th>L/480</th><th>Fisuración</th></tr>${B.spans.map((sp,k)=>`<tr><td>${k+1}</td><td>${fx(sp.est.Vu0)}</td><td>${sp.est.Vcap?fx(sp.est.Vcap)+(sp.est.vc0?' (Vc=0)':''):'—'}</td><td>${fx(sp.est.Vu)}</td><td class="${sp.defl.dL<=sp.defl.limL?'ok':'bad'}">${fx(sp.defl.dL)}</td><td>${fx(sp.defl.limL)}</td><td class="${sp.defl.dLT<=sp.defl.limT?'ok':'bad'}">${fx(sp.defl.dLT)}</td><td>${fx(sp.defl.limT)}</td><td class="${sp.crack.ok?'ok':'bad'}">${sp.crack.txt}</td></tr>`).join('')}`;
+ return h+`</table><p class="note">Corte por capacidad: ${S.sis==='P'?'Mpr con 1.25fy en ambos extremos + cortante isostático':'el menor entre Mn en ambos extremos + cortante isostático y la combinación con 2.5·sismo'}. Deflexiones con inercia efectiva (Branson) y factor diferido λ = 2/(1+50ρ'). Anclajes: ld sup = ${fx(B.ldT,0)} cm, ld inf = ${fx(B.ldB,0)} cm, gancho ldh = ${fx(B.ldh,0)} cm.</p><p class="note">As,mín = ${fx(B.AsminS)} cm² · As,máx = ${fx(B.AsmaxS)} cm² · φMn corrido sup = ${fx(B.McT)} t·m · φMn corrido inf = ${fx(B.McB)} t·m. ${B.etb?'Envolventes con fuerzas internas importadas de ETABS ('+esc(B.etb.src)+').':'Momentos al eje de apoyo (conservador). Alternancia de carga viva por tramos incluida.'}</p>`}
+let surfView=null;
+function pmSeries(sf,thA,thB,key){const a=sf.curves.find(c=>c.th===thA).pts,b=sf.curves.find(c=>c.th===thB).pts;const kd=key==='x'?'Mxd':'Myd',kn=key==='x'?'Mxt':'Myt';
+ const des=[...a.map(p=>[p[kd],p.Pd]),...b.slice().reverse().map(p=>[p[kd],p.Pd])];const nom=[...a.map(p=>[p[kn],p.Pt]),...b.slice().reverse().map(p=>[p[kn],p.Pt])];return{des,nom}}
+function colPlots(Rc,w){const sf=Rc.sf;const X=pmSeries(sf,90,270,'x'),Y=pmSeries(sf,0,180,'y');
+ const ptsX=Rc.combos.map((c,i)=>({x:c.Mx,y:c.P,c:c.dcr>1?'#dc2626':'#1d4ed8'})),ptsY=Rc.combos.map(c=>({x:c.My,y:c.P,c:c.dcr>1?'#dc2626':'#1d4ed8'}));
+ const leg=[{t:'φPn–φMn',c:'#16a34a'},{t:'Nominal',c:'#64748b',dash:1}];
+ const px=plotXY({w,h:Math.round(w*.78),title:'Diagrama P–Mx',xl:'Mx (t·m)',yl:'P (t)',series:[{pts:X.nom,c:'#94a3b8',dash:1,wd:1.4},{pts:X.des,c:'#16a34a',fill:'#22c55e',op:.08}],pts:ptsX,leg});
+ const py=plotXY({w,h:Math.round(w*.78),title:'Diagrama P–My',xl:'My (t·m)',yl:'P (t)',series:[{pts:Y.nom,c:'#94a3b8',dash:1,wd:1.4},{pts:Y.des,c:'#16a34a',fill:'#22c55e',op:.08}],pts:ptsY,leg});
+ const g=Rc.gov;const poly=contourAt(sf,Math.min(Math.max(g.P,sf.PtD*.99),sf.cap*.999));const pc=poly?plotXY({w,h:Math.round(w*.85),eq:1,title:`Mx–My a P = ${fx(g.P,1)} t (${g.n})`,xl:'Mx (t·m)',yl:'My (t·m)',series:[{pts:poly,c:'#16a34a',closed:1,fill:'#22c55e',op:.08}],pts:[{x:g.Mx,y:g.My,c:g.dcr>1?'#dc2626':'#1d4ed8',lab:'D/C='+fx(g.dcr)}]}):'';
+ return{px,py,pc}}
+function renderCol(){const Rc=R.col,el=$('#m-col');if(Rc.err){el.innerHTML=`<div class="card bad">${Rc.err}</div>`;return}const C=Rc.C,tr=Rc.tr;const P=colPlots(Rc,520);
+ el.innerHTML=`<div class="card"><h3>${esc(C.nombre)}<span class="sp">${Rc.N.name} · φ compresión = ${Rc.N.phiC} · φPn,máx = 0.80·φ·P0</span></h3>
+ <div class="kpis"><div class="kpi"><span>As total</span><b>${fx(Rc.sf.Ast)} cm²</b></div><div class="kpi"><span>Cuantía ρ</span><b>${(Rc.rho*100).toFixed(2)} %</b></div><div class="kpi"><span>P0 nominal</span><b>${fx(Rc.sf.P0,1)} t</b></div><div class="kpi"><span>φPn,máx</span><b>${fx(Rc.sf.cap,1)} t</b></div>${(()=>{const d=S.col.etabs&&S.col.etId?etDes(S.col.etId):null;if(!d)return'';const ok=d.opt===2||Rc.sf.Ast>=d.As*0.97;return`<div class="kpi" style="border-left-color:#10b981"><span>${d.opt===2?'D/C de ETABS':'As requerido por ETABS'}</span><b class="${ok?'ok':'warn'}">${d.opt===2?fx(d.ratio):fx(d.As)+' cm²'}</b></div>`})()}<div class="kpi"><span>Esbeltez kLu/r (X / Y) · límite ${Rc.sl.lim}</span><b>${fx(Rc.sl.x.kl,1)} / ${fx(Rc.sl.y.kl,1)}</b></div><div class="kpi"><span>D/C máx</span><b class="${Rc.gov.dcr>1?'bad':'ok'}">${fx(Rc.gov.dcr)}</b></div></div><div style="margin-top:8px">${msgsHTML(Rc.msgs)}</div></div>
+ <div class="grid2 row"><div class="card"><h3>Sección</h3>${toSVG(drawColSection(Rc),480)}</div><div class="card"><h3>Superficie de interacción 3D (φ)<span class="sp">arrastrar para rotar</span></h3><div class="surfbox"><canvas class="cv3d" id="cvSurf"></canvas></div></div></div>
+ <div class="grid2 row"><div class="card">${P.px}</div><div class="card">${P.py}</div></div>
+ <div class="grid2 row"><div class="card">${P.pc}</div><div class="card"><h3>Combinaciones y verificación biaxial</h3><table class="t"><tr><th class="l">Combinación</th><th>Pu (t)</th><th>Mux (t·m)</th><th>Muy (t·m)</th><th>Vu (t)</th><th>D/C</th></tr>${Rc.combos.map(c=>`<tr><td class="l">${esc(c.n)}</td><td>${fx(c.P)}</td><td>${fx(c.Mx)}</td><td>${fx(c.My)}</td><td>${fx(c.V)}</td><td class="${c.dcr>1?'bad':'ok'}">${fx(c.dcr)}</td></tr>`).join('')}</table><p class="note">D/C = |Mu| / φMn en la misma dirección (Mux,Muy) sobre el contorno de la superficie al nivel Pu. Mux y Muy ya incluyen la amplificación por esbeltez (δns) cuando kLu/r supera el límite.</p></div></div>
+ <div class="grid2 row"><div class="card"><h3>Refuerzo transversal y corte</h3><table class="t"><tr><td class="l">Longitud de confinamiento Lo = máx(hn/6, máx(b,h), 50)</td><td>${fx(tr.Lo/100)} m</td></tr><tr><td class="l">Espaciamiento en Lo, so</td><td>${fx(tr.so,1)} cm</td></tr><tr><td class="l">Espaciamiento fuera de Lo</td><td>${fx(tr.sout,1)} cm</td></tr><tr><td class="l">Ramas en dirección Y / X</td><td>${tr.legsY} / ${tr.legsX}</td></tr><tr><td class="l">Vu análisis / Vu capacidad (Mn = ${fx(tr.Mn,1)} t·m)</td><td>${fx(tr.Van)} / ${fx(tr.Vcap)} t</td></tr><tr><td class="l">Vu de diseño / φVc</td><td>${fx(tr.Vu)} / ${fx(tr.phiVc)} t</td></tr>${tr.sAsh?`<tr><td class="l">s máx por confinamiento Ash</td><td>${fx(tr.sAsh,1)} cm</td></tr>`:''}<tr><td class="l">s requerido por corte</td><td>${isFinite(tr.sreq)?fx(tr.sreq,1)+' cm':'—'}</td></tr></table><p class="mono" style="margin-top:8px"><b>${esc(tr.txt)}</b></p></div><div class="card"><h3>Elevación</h3>${toSVG(drawColElev(Rc),460)}</div></div>`;
+ surfView=new View3D($('#cvSurf'));surfView.yaw=-0.6;surfView.pitch=0.35;surfView.setScene(surfScene(Rc),true);surfView.zoom=1.55;surfView.draw()}
+function renderZap(){const Rz=R.zap,el=$('#m-zap');if(Rz.err){el.innerHTML=`<div class="card bad">${Rz.err}</div>`;return}const it=Rz.it;
+ el.innerHTML=`<div class="card"><h3>${esc(Rz.Z.nombre)}<span class="sp">${Rz.N.name}</span></h3><div class="kpis"><div class="kpi"><span>B × L</span><b>${Rz.B.toFixed(2)} × ${Rz.L.toFixed(2)} m</b></div><div class="kpi"><span>Peralte hz</span><b>${Rz.hz} cm</b></div><div class="kpi"><span>Acero en L</span><b>Ø${Rz.Z.bar}@${sfmt(Rz.fL.s)}</b></div><div class="kpi"><span>Acero en B</span><b>Ø${Rz.Z.bar}@${sfmt(Rz.fB.s)}</b></div></div><div style="margin-top:8px">${msgsHTML(Rz.msgs)}</div></div>
+ <div class="card"><h3>Planta y corte</h3>${toSVG(drawZap(Rz),1000)}</div>
+ <div class="card"><h3>Verificaciones</h3><table class="t"><tr><th class="l">Verificación</th><th>Actuante</th><th>Resistente</th><th>Estado</th></tr>
+ ${Rz.chk.map(c=>`<tr><td class="l">Presión neta máx. – ${c.n}${c.partial?' (contacto parcial)':''}</td><td>${fx(c.q/10)} kg/cm²</td><td>${fx(c.qa/10)} kg/cm²</td><td class="${c.ok?'ok':'bad'}">${c.ok?'OK':'NO'}</td></tr>`).join('')}
+ <tr><td class="l">Punzonamiento (bo = ${fx(it.bo,1)} cm)</td><td>${fx(it.Vup)} t</td><td>${fx(it.phiVcp)} t</td><td class="${it.Vup<=it.phiVcp?'ok':'bad'}">${it.Vup<=it.phiVcp?'OK':'NO'}</td></tr>
+ <tr><td class="l">Corte unidireccional (dir. L)</td><td>${fx(it.Vu1)} t</td><td>${fx(it.phiVc1)} t</td><td class="${it.Vu1<=it.phiVc1?'ok':'bad'}">${it.Vu1<=it.phiVc1?'OK':'NO'}</td></tr>
+ <tr><td class="l">Corte unidireccional (dir. B)</td><td>${fx(it.Vu2)} t</td><td>${fx(it.phiVc2)} t</td><td class="${it.Vu2<=it.phiVc2?'ok':'bad'}">${it.Vu2<=it.phiVc2?'OK':'NO'}</td></tr>
+ <tr><td class="l">Flexión dir. L: Mu / As req / As mín</td><td>${fx(Rz.fL.Mu)} t·m</td><td>${fx(Rz.fL.As)} / ${fx(Rz.fL.Amin)} cm²</td><td>${Rz.fL.n} Ø${Rz.Z.bar}</td></tr>
+ <tr><td class="l">Flexión dir. B: Mu / As req / As mín</td><td>${fx(Rz.fB.Mu)} t·m</td><td>${fx(Rz.fB.As)} / ${fx(Rz.fB.Amin)} cm²</td><td>${Rz.fB.n} Ø${Rz.Z.bar}</td></tr></table><p class="note">Presiones con P y M de servicio (sismo reducido a servicio y q adm ×1.3). Diseño por resistencia con la presión última máxima (${Rz.quN}) tomada como uniforme, del lado de la seguridad.</p></div>`}
+
+/* ============================================================
+   MEMORIA DE CÁLCULO
+   ============================================================ */
+function renderMemo(){const P=S.proj,B=R.viga,Rc=R.col,Rz=R.zap,N=NORMAS[S.norma];const today=new Date().toLocaleDateString('es-PE');let h='';let sec=1;
+ h+=`<div class="mblock"><h1>MEMORIA DE CÁLCULO ESTRUCTURAL</h1><p style="text-align:center;color:#555">Diseño de elementos de concreto armado</p><div class="hdr"><div><b>Proyecto:</b> ${esc(P.nombre)}</div><div><b>Fecha:</b> ${today}</div><div><b>Ubicación:</b> ${esc(P.ubic)}</div><div><b>Norma:</b> ${N.name}</div><div><b>Responsable:</b> ${esc(P.ing)}</div><div><b>${esc(P.cip)}</b></div></div>
+ <h2>${sec++}. Materiales y criterios</h2><ul><li>Concreto f'c = ${S.fc} kg/cm² (vigas y columnas); zapatas f'c = ${S.zap.fc} kg/cm². Acero fy = ${S.fy} kg/cm², Es = 2 000 000 kg/cm².</li><li>Factores φ: flexión ${N.phiF}, corte ${N.phiV}, compresión (estribos) ${N.phiC}. β1 = ${beta1(S.fc).toFixed(3)}.</li><li>Combinaciones: ${ET&&ET.mode==='combos'?'las del modelo ETABS seleccionadas — '+esc((ET.kl||[]).filter(c=>ET.ksel[c]).join(' ; ')):N.combos.map(c=>c.n.replace('{E}','CS')).join(' ; ')}.</li><li>Sistema sismorresistente: ${S.sis==='P'?'pórticos / dual tipo II (corte por capacidad con 1.25fy y confinamiento Ash)':'muros / dual tipo I (corte por capacidad con Mn o 2.5·sismo)'}.</li><li>Unidades: t, m, cm, kg/cm².</li>${ET?'<li>Modelo de análisis: ETABS'+(ET.version?' '+esc(ET.version):'')+' — '+esc(ET.archivo||'')+'. Casos: CM = '+esc((ET.casos?.D||[]).join(', '))+'; CV = '+esc((ET.casos?.L||[]).join(', '))+'; SX = '+esc((ET.casos?.SX||[]).join(', '))+'; SY = '+esc((ET.casos?.SY||[]).join(', '))+'.</li>':''}</ul></div>`;
+ if(B&&!B.err){const V=B.V;const ci=B.nodes.reduce((a,n,i)=>n.Mneg>B.nodes[a].Mneg?i:a,0);const nd=B.nodes[ci];const Mu=nd.Mneg;const Rn=Mu*1e5/(0.9*V.b*B.dS**2);const rho=nd.As/(V.b*B.dS);const a=nd.nTot*Abar(V.sup)*B.fy/(0.85*B.fc*V.b);
+  const sp=B.spans.reduce((a,s)=>s.est.Vu>a.est.Vu?s:a,B.spans[0]);const e=sp.est;
+  h+=`<div class="mblock"><h2>${sec++}. Diseño de viga – ${esc(V.nombre)}</h2><table class="t"><tr><th>b</th><th>h</th><th>rec.</th><th>d sup / inf</th><th>Luces (m)</th><th>wCM (t/m)</th><th>wCV (t/m)</th><th>Ms (t·m)</th></tr><tr><td>${V.b} cm</td><td>${V.h} cm</td><td>${V.rec} cm</td><td>${fx(B.dS,1)} / ${fx(B.dI,1)} cm</td><td>${B.L.map(l=>l.toFixed(2)).join(' – ')}</td><td>${B.etb?'ETABS':B.wd.map(w=>fx(w)).join(' – ')+(V.pp?' (inc. p.p. '+fx(B.pp)+')':'')}</td><td>${B.etb?'ETABS':B.wl.map(w=>fx(w)).join(' – ')}</td><td>${B.etb?'ETABS':'±'+fx(V.ms)}</td></tr></table>
+  ${B.etb?'<p>Análisis: fuerzas internas importadas del modelo ETABS ('+esc(B.etb.src)+'). '+(B.etb.spans.some(q=>q.K&&Object.keys(q.K).length)?'Envolvente de las combinaciones de ETABS seleccionadas ('+Object.keys(B.etb.spans[0].K).length+').':'Envolvente con las combinaciones de la norma; el sismo se toma como ± el máximo absoluto de los casos sísmicos en cada sección.')+'</p>':`<p>Análisis: viga continua por ecuación de los tres momentos (EI constante), extremos ${V.izq==='emp'?'empotrado':'articulado'} / ${V.der==='emp'?'empotrado':'articulado'}, alternancia de carga viva por tramos y momento sísmico antisimétrico ±Ms en apoyos.</p>`}</div>
+  <div class="mblock">${toSVG(beamDiagram(B,'M'),700)}${toSVG(beamDiagram(B,'V'),700)}</div>
+  <div class="mblock"><h4>Cálculo detallado — flexión en apoyo ${ci+1} (Mu⁻ crítico)</h4>
+  <div class="eq">d = h − r − Øe − Øb/2 = ${V.h} − ${V.rec} − ${dbar(V.est)} − ${dbar(V.sup)}/2 = ${fx(B.dS)} cm</div>
+  <div class="eq">Mu = ${fx(Mu)} t·m ; Rn = Mu/(φ·b·d²) = ${fx(Mu*1e5,0)}/(0.90·${V.b}·${fx(B.dS)}²) = ${fx(Rn)} kg/cm²</div>
+  <div class="eq">ρ = 0.85·f'c/fy·[1 − √(1 − 2Rn/(0.85f'c))] = ${fx(rho,5)} → As = ρ·b·d = ${fx(nd.As)} cm²</div>
+  <div class="eq">As,mín = ${S.norma==='E060'?"0.7√f'c/fy":"máx(0.8√f'c, 14)/fy"}·b·d = ${fx(B.AsminS)} cm² ; As,máx = ${fx(B.AsmaxS)} cm² ${S.norma==='E060'?'(0.75ρb)':'(εt ≥ 0.005)'}</div>
+  <div class="eq">Colocado: ${B.nct}Ø${V.sup} corrido + ${nd.nb}Ø${V.sup} bastón = ${fx(nd.nTot*Abar(V.sup))} cm² ; a = ${fx(a)} cm ; φMn = ${fx(nd.phiMn)} t·m ${nd.phiMn>=Mu?'≥':'<'} Mu ✔</div>
+  <h4>Cálculo detallado — corte en tramo crítico (Vu a "d" de la cara)</h4>
+  <div class="eq">Vu = ${fx(e.Vu)} t ; Vc = 0.53√f'c·b·d = 0.53·√${B.fc}·${V.b}·${fx(e.d)} = ${fx(e.Vc)} t ; φVc = ${fx(e.phiVc)} t</div>
+  ${e.Vcap>0?'<div class="eq">Corte por capacidad: Vu,cap = '+fx(e.Vcap)+' t ; Vu del análisis = '+fx(e.Vu0)+' t → Vu de diseño = '+fx(e.Vu)+' t'+(e.vc0?' ; Vc = 0 en la zona de confinamiento':'')+'</div>':''}
+  <div class="eq">Vs = Vu/φ − Vc = ${fx(e.Vs)} t ; s = Av·fy·d/Vs = ${isFinite(e.sreq)?fx(e.sreq,1)+' cm':'no requerido'} ; s,máx = ${fx(e.smax,1)} cm</div>
+  <div class="eq">${esc(e.txt)}</div>
+  <h4>Resumen por tramo</h4>${beamTable(B)}</div>
+  <div class="mblock"><h4>Detallado</h4>${toSVG(beamElevation(B),700)}<div style="margin-top:6px">${toSVG(beamSections(B),700)}</div></div>`}
+ if(Rc&&!Rc.err){const C=Rc.C,tr=Rc.tr;const Pp=colPlots(Rc,340);
+  h+=`<div class="mblock"><h2>${sec++}. Diseño de columna – ${esc(C.nombre)}</h2><table class="t"><tr><th>b × h</th><th>Refuerzo</th><th>As</th><th>ρ</th><th>P0</th><th>φPn,máx</th><th>hn</th></tr><tr><td>${C.b} × ${C.h} cm</td><td>4Ø${C.dc} + ${2*C.nx}Ø${C.dx} + ${2*C.ny}Ø${C.dy}</td><td>${fx(Rc.sf.Ast)} cm²</td><td>${(Rc.rho*100).toFixed(2)} %</td><td>${fx(Rc.sf.P0,1)} t</td><td>${fx(Rc.sf.cap,1)} t</td><td>${fx(C.hn)} m</td></tr></table>
+  <div class="eq">P0 = 0.85·f'c·(Ag − Ast) + fy·Ast = 0.85·${Rc.fc}·(${Rc.sf.Ag} − ${fx(Rc.sf.Ast)}) + ${Rc.fy}·${fx(Rc.sf.Ast)} = ${fx(Rc.sf.P0,1)} t ; φPn,máx = 0.80·${Rc.N.phiC}·P0 = ${fx(Rc.sf.cap,1)} t</div>
+  ${C.etabs?'<p>Cargas por caso importadas de ETABS ('+esc(C.etabs)+').</p>':''}<p>Superficie de interacción por compatibilidad de deformaciones (εcu = 0.003, bloque de Whitney, eje neutro rotado cada 5°). φ variable según εt entre εy y εy + 0.003.</p>
+  <div style="display:flex;gap:8px">${toSVG(drawColSection(Rc),220)}<div>${Pp.pc}</div></div></div>
+  <div class="mblock"><div style="display:flex;gap:6px">${Pp.px}${Pp.py}</div></div>
+  <div class="mblock"><div class="eq">Esbeltez (k = 1, r = 0.3h): kLu/r en X = ${fx(Rc.sl.x.kl,1)}, en Y = ${fx(Rc.sl.y.kl,1)} ; límite ${Rc.sl.lim} → ${Rc.sl.x.slender||Rc.sl.y.slender?'se amplifican los momentos: δns = 1/(1 − Pu/0.75Pc), EI = 0.4EcIg/(1+βd), M2,mín = Pu(1.5 + 0.03h)':'no se requiere amplificar momentos'}</div><h4>Verificación por combinación</h4><table class="t"><tr><th class="l">Combinación</th><th>Pu</th><th>Mux</th><th>Muy</th><th>Vu</th><th>D/C</th><th>Estado</th></tr>${Rc.combos.map(c=>`<tr><td class="l">${esc(c.n)}</td><td>${fx(c.P)}</td><td>${fx(c.Mx)}</td><td>${fx(c.My)}</td><td>${fx(c.V)}</td><td>${fx(c.dcr)}</td><td class="${c.dcr>1?'bad':'ok'}">${c.dcr>1?'NO CUMPLE':'CUMPLE'}</td></tr>`).join('')}</table>
+  <h4>Refuerzo transversal</h4><div class="eq">Lo = máx(hn/6, máx(b,h), 50) = ${fx(tr.Lo,0)} cm ; so = ${fx(tr.so,1)} cm ; fuera de Lo s = ${fx(tr.sout,1)} cm</div><div class="eq">Corte por capacidad: Vu,cap = ${fx(tr.Vcap)} t (Mn = ${fx(tr.Mn,1)} t·m, hn = ${fx(C.hn)} m) ; Vu análisis = ${fx(tr.Van)} t</div><div class="eq">Vu = ${fx(tr.Vu)} t ; Vc = 0.53√f'c(1 + Nu/140Ag)·b·d = ${fx(tr.Vc)} t ; φVc = ${fx(tr.phiVc)} t</div><div class="eq">${esc(tr.txt)}</div></div>`}
+ if(ET&&LOTE&&LOTE.key===loteKey())h+=`<div class="mblock"><h2>${sec++}. Cuadro de columnas (todas las columnas del modelo ETABS)</h2>${loteTable(false)}<p>Refuerzo mínimo por tipo que cumple flexocompresión biaxial, con esbeltez, en todas las columnas del tipo y con todas las combinaciones.</p></div>`;
+ if(Rz&&!Rz.err){const Z=Rz.Z,it=Rz.it;
+  h+=`<div class="mblock"><h2>${sec++}. Diseño de zapata aislada – ${esc(Z.nombre)}</h2>
+  <div class="eq">qneta = qadm − γm·Df − s/c = ${fx(Z.qa*10)} − ${Z.gm}·${Z.df} − ${Z.sc} = ${fx(Rz.qn)} t/m²</div>
+  <div class="eq">A = (PCM + PCV)/qneta = ${fx(Rz.Ps)}/${fx(Rz.qn)} = ${fx(Rz.A)} m² → B × L = ${Rz.B.toFixed(2)} × ${Rz.L.toFixed(2)} m (volados iguales)</div>
+  ${Rz.chk.map(c=>'<div class="eq">'+c.n+': q máx = P/A ± 6M/(B·L²) = '+fx(c.q)+' t/m² '+(c.ok?'≤':'>')+' '+fx(c.qa)+' t/m²</div>').join('')}
+  <div class="eq">Presión última de diseño qu = ${fx(Rz.qu)} t/m² (${Rz.quN}, máxima en el borde tomada como uniforme)</div>
+  <div class="eq">hz = ${Rz.hz} cm ; d = ${fx(Rz.d,1)} cm ; Punzonamiento: Vu = ${fx(it.Vup)} t ≤ φVc = ${fx(it.phiVcp)} t</div>
+  <div class="eq">Corte: Vu,L = ${fx(it.Vu1)} t ≤ ${fx(it.phiVc1)} t ; Vu,B = ${fx(it.Vu2)} t ≤ ${fx(it.phiVc2)} t</div>
+  <div class="eq">Flexión: Mu,L = ${fx(Rz.fL.Mu)} t·m → As = ${fx(Rz.fL.Ad)} cm² → Ø${Z.bar}@${sfmt(Rz.fL.s)} ; Mu,B = ${fx(Rz.fB.Mu)} t·m → As = ${fx(Rz.fB.Ad)} cm² → Ø${Z.bar}@${sfmt(Rz.fB.s)}</div>
+  ${toSVG(drawZap(Rz),700)}</div>`}
+ h+=`<div class="mblock"><h2>${sec++}. Observaciones y conclusiones</h2><p>${esc(P.obs).replace(/\n/g,'<br>')}</p><div class="sign"><div>${esc(P.ing)}<br>${esc(P.cip)}</div><div>Revisado por / Supervisor de Estructuras<br>Sello y fecha</div></div></div>`;
+ $('#paper').innerHTML=h}
+
+/* ============================================================
+   MODELO: selección y envío a módulos
+   ============================================================ */
+let modelView=null;
+function refreshModel(refit){if(!modelView)return;modelView.setScene(buildModelScene(),refit);selInfo()}
+function selInfo(){const el=$('#selInfo');if(!el)return;if(ET){etSel();return}if(!SEL){el.innerHTML='Haga clic en una viga o columna del modelo.';return}const t=tributary();
+ if(SEL.t==='col')el.innerHTML=`<b>${esc(t.nombre)}</b><br>Área tributaria: ${fx(t.At)} m² · ${t.nf} nivel(es) encima<br>PCM ≈ <b>${fx(t.pd)}</b> t · PCV ≈ <b>${fx(t.pl)}</b> t<div class="btns"><button class="btn" id="bToCol">Diseñar columna →</button>${SEL.k===1?'<button class="btn sec" id="bToZap">Diseñar zapata →</button>':''}</div>`;
+ else el.innerHTML=`<b>${esc(t.nombre)}</b><br>Luces: ${t.luces} m<br>Ancho tributario: ${fx(t.wtrib)} m<br>wCM ≈ <b>${fx(t.wd)}</b> t/m · wCV ≈ <b>${fx(t.wl)}</b> t/m <span class="note">(+ p.p. en el módulo)</span><div class="btns"><button class="btn" id="bToViga">Diseñar viga →</button></div>`;
+ $('#bToViga')&&($('#bToViga').onclick=()=>{Object.assign(S.viga,{etabs:null,nombre:t.nombre,luces:t.luces,ejes:t.ejes,b:S.model.vb,h:S.model.vh,cw:t.cw,wd:fx(t.wd),wl:fx(t.wl)});buildSide('viga');recompute();goto('viga')});
+ $('#bToCol')&&($('#bToCol').onclick=()=>{Object.assign(S.col,{etabs:'',etId:'',nombre:t.nombre,b:S.model.cb,h:S.model.ch,hn:+(S.model.hp-S.model.vh/100).toFixed(2),vh:S.model.vh});delete S.col.cases.K;S.col.cases.D.p=+t.pd.toFixed(2);S.col.cases.L.p=+t.pl.toFixed(2);buildSide('col');recompute();goto('col')});
+ $('#bToZap')&&($('#bToZap').onclick=()=>{Object.assign(S.zap,{nombre:'Zapata '+t.nombre.replace('Columna ','').replace(' – Piso 1',''),pd:+t.pd.toFixed(2),pl:+t.pl.toFixed(2),cb:S.model.cb,ch:S.model.ch});buildSide('zap');recompute();goto('zap')})}
+
+/* ============================================================
+   NAVEGACIÓN / RECÁLCULO / EXPORTACIÓN
+   ============================================================ */
+let cur='modelo';
+function goto(t){cur=t;document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+t));renderCur();if(t==='modelo')requestAnimationFrame(()=>modelView.draw());try{history.replaceState(null,'','#'+t)}catch(e){}}
+function renderCur(){try{if(cur==='viga')renderViga();else if(cur==='col')renderCol();else if(cur==='lote')renderLote();else if(cur==='zap')renderZap();else if(cur==='memo')renderMemo()}catch(e){console.error(e);toast('Error: '+e.message)}}
+function recompute(){try{R.viga=computeBeam()}catch(e){R.viga={err:e.message};console.error(e)}try{R.col=computeCol()}catch(e){R.col={err:e.message};console.error(e)}try{R.zap=computeZap()}catch(e){R.zap={err:e.message};console.error(e)}
+ $('#projTitle').textContent=S.proj.nombre+' — '+NORMAS[S.norma].name;etChip();renderCur()}
+document.addEventListener('click',e=>{const g=e.target.closest('[data-goto]');if(g)goto(g.dataset.goto);const t=e.target.closest('#tabs button');if(t)goto(t.dataset.t)});
+function syncHeader(){$('#gNorma').value=S.norma;$('#gFc').value=S.fc;$('#gFy').value=S.fy;$('#gSis').value=S.sis;$('#gFc').classList.toggle('et',ETK.has('g.fc'));$('#gFy').classList.toggle('et',ETK.has('g.fy'))}
+$('#gNorma').onchange=e=>{S.norma=e.target.value;recompute()};$('#gSis').onchange=e=>{S.sis=e.target.value;recompute()};$('#gFc').oninput=e=>{ETK.delete('g.fc');e.target.classList.remove('et');S.fc=+e.target.value||210;recompute()};$('#gFy').oninput=e=>{ETK.delete('g.fy');e.target.classList.remove('et');S.fy=+e.target.value||4200;recompute()};
+
+async function saveFile(name,data){if(!DL&&(LOCAL||WEB)){const u=URL.createObjectURL(data instanceof Blob?data:new Blob([data]));const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000);toast('Archivo descargado: '+name);return true}
+ if(!DL){toast('Las descargas no están disponibles en esta vista. Abre la app desde su página en claude.ai.',5000);return false}
+ try{await DL.save({filename:name,data});toast('Archivo listo: '+name);return true}catch(err){if(err?.code==='declined')toast('Descarga cancelada.');else toast('No se pudo descargar ('+(err?.code||err?.message||'error')+').',5000);return false}}
+async function exportPDF(){goto('memo');const btn=$('#bPdf');btn.disabled=true;btn.textContent='Generando…';
+ try{await new Promise(r=>setTimeout(r,80));const {jsPDF}=window.jspdf;const pdf=new jsPDF({unit:'mm',format:'a4'});const W=210,H=297,mg=12,uw=W-2*mg;let y=mg;let first=true;
+  for(const el of document.querySelectorAll('#paper .mblock')){const cv=await html2canvas(el,{scale:2,backgroundColor:'#ffffff',logging:false});let ih=cv.height*uw/cv.width;let iw=uw;if(ih>H-2*mg-8){const k=(H-2*mg-8)/ih;ih*=k;iw*=k}
+   if(y+ih>H-mg-6&&!first){pdf.addPage();y=mg}pdf.addImage(cv.toDataURL('image/jpeg',0.92),'JPEG',mg+(uw-iw)/2,y,iw,ih);y+=ih+2;first=false}
+  const np=pdf.getNumberOfPages();for(let i=1;i<=np;i++){pdf.setPage(i);pdf.setFontSize(8);pdf.setTextColor(120);pdf.text(`${S.proj.nombre} — Memoria de cálculo`,mg,H-6);pdf.text(`Pág. ${i} de ${np}`,W-mg,H-6,{align:'right'})}
+  await saveFile('Memoria_Calculo_'+S.proj.nombre.replace(/[^\w]+/g,'_')+'.pdf',pdf.output('blob'))}
+ catch(e){console.error(e);toast('Error al generar PDF: '+e.message,5000)}finally{btn.disabled=false;btn.textContent='📥 Memoria en PDF'}}
+async function exportDXF(){try{const zip=new JSZip();if(!R.viga.err){const D=new Dw();const el=beamElevation(R.viga);D.add(el,0,0);const ss=beamSections(R.viga);D.add(ss,0,el.y0-ss.y1-150);const dm=beamDiagram(R.viga,'M');const cur=D.y0;D.add(dm,0,cur-dm.y1-150);zip.file('Viga_detallado.dxf',toDXF(D))}
+ if(!R.col.err){const D=new Dw();const s=drawColSection(R.col);D.add(s,0,0);const e=drawColElev(R.col);D.add(e,s.x1-e.x0+120,0);zip.file('Columna_detallado.dxf',toDXF(D))}
+ if(!R.zap.err)zip.file('Zapata_detallado.dxf',toDXF(drawZap(R.zap)));
+ zip.file('LEEME.txt','Planos generados por Structural Design. Unidades: centimetros. Capas: CONCRETO, ACERO_LONG, ESTRIBOS, COTAS, TEXTO, EJES, DIAG_POS, DIAG_NEG.\nLa elevacion de la viga tiene escala vertical x2.5.');
+ const blob=await zip.generateAsync({type:'blob'});await saveFile('Planos_DXF_'+S.proj.nombre.replace(/[^\w]+/g,'_')+'.zip',blob)}catch(e){console.error(e);toast('Error DXF: '+e.message,5000)}}
+document.addEventListener('click',e=>{if(e.target.id==='bPdf')exportPDF();if(e.target.id==='bDxf')exportDXF()});
+$('#bSave').onclick=()=>saveFile('Proyecto_'+S.proj.nombre.replace(/[^\w]+/g,'_')+'.json',JSON.stringify({...S,etabs:ET}));
+$('#bOpen').onclick=()=>$('#fOpen').click();
+function loadProj(o){const m=(d,s)=>{for(const k in d){if(s&&k in s){if(typeof d[k]==='object'&&d[k]&&!Array.isArray(d[k]))m(d[k],s[k]);else d[k]=s[k]}}};const base=structuredClone(DEF);m(base,o);S=base;
+ if(o.col?.cases?.K)S.col.cases.K=o.col.cases.K;if(o.col?.etId)S.col.etId=o.col.etId;ETK.clear();ET=(o.etabs&&Array.isArray(o.etabs.frames))?o.etabs:null;ETT=null;LOTE=null;SEL=ET?null:{t:'vx',j:2,k:1};init(true)}
+$('#fOpen').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{loadProj(JSON.parse(await f.text()));CLOUD.id=null;toast('Proyecto cargado.')}catch(err){toast('Archivo no válido.')}e.target.value=''};
+/* ---- Nube (Supabase): cuentas y proyectos ---- */
+const SB_URL='https://pjfgmcwcppsmiydkcxat.supabase.co',SB_KEY='sb_publishable_g8cGLYgG9T-MY-vxrhtkog_yoglvTTo';
+const CLOUD={sb:null,user:null,id:null,name:""};
+function cloudInit(){if(!(LOCAL||WEB)||!window.supabase)return;CLOUD.sb=window.supabase.createClient(SB_URL,SB_KEY);$('#bCloud').hidden=false;
+ CLOUD.sb.auth.getSession().then(({data})=>{CLOUD.user=data.session?.user||null;cloudChip()});CLOUD.sb.auth.onAuthStateChange((_e,ses)=>{CLOUD.user=ses?.user||null;cloudChip();if(!$('#cloudDlg').hidden)cloudRender()})}
+function cloudChip(){$('#bCloud').textContent=CLOUD.user?'☁ '+(CLOUD.user.email||'Nube').split('@')[0]:'☁ Nube'}
+async function cloudRender(){const B=$('#cloudBody');$('#cloudUser').textContent=CLOUD.user?CLOUD.user.email:'';
+ if(!CLOUD.user){B.innerHTML=`<p>Crea una cuenta gratuita para guardar tus proyectos y abrirlos desde cualquier computadora.</p><div class="f w"><label>Correo</label><input type="email" id="cEmail" autocomplete="email"></div><div class="f w"><label>Contraseña (mínimo 6 caracteres)</label><input type="password" id="cPass" autocomplete="current-password"></div><div class="btns"><button class="btn" id="cIn">Entrar</button><button class="btn sec" id="cUp">Crear cuenta</button><button class="btn sec" id="cReset">Olvidé mi contraseña</button></div><p class="note" id="cMsg"></p>`;return}
+ B.innerHTML=`<div class="f w"><label>Nombre del proyecto en la nube</label><input type="text" id="cName" value="${esc(CLOUD.id&&CLOUD.name?CLOUD.name:S.proj.nombre)}"></div><div class="btns"><button class="btn" id="cSave">${CLOUD.id?'Guardar cambios':'Guardar en la nube'}</button>${CLOUD.id?'<button class="btn sec" id="cSaveNew">Guardar como nuevo</button>':''}<button class="btn sec" id="cOut" style="margin-left:auto">Cerrar sesión</button></div><h4 style="margin:14px 0 6px">Mis proyectos</h4><div id="cList">Cargando…</div>`;
+ const {data,error}=await CLOUD.sb.from('proyectos').select('id,nombre,actualizado').order('actualizado',{ascending:false});const L=$('#cList');if(!L)return;
+ if(error){L.innerHTML=`<span class="bad">${esc(error.message)}</span>`;return}
+ L.innerHTML=data.length?`<table class="t"><tr><th class="l">Proyecto</th><th>Actualizado</th><th></th></tr>${data.map(p=>`<tr${p.id===CLOUD.id?' style="background:#fef9c3"':''}><td class="l">${esc(p.nombre)}</td><td>${new Date(p.actualizado).toLocaleString('es-PE')}</td><td style="white-space:nowrap"><button class="btn" data-copen="${p.id}">Abrir</button> <button class="btn sec" data-cdel="${p.id}" data-cname="${esc(p.nombre)}">Borrar</button></td></tr>`).join('')}</table>`:'<p class="note">Aún no tienes proyectos guardados.</p>'}
+async function cloudSave(asNew){const nombre=($('#cName').value||S.proj.nombre||'Proyecto').trim(),datos={...S,etabs:ET};const btn=$('#cSave');btn.disabled=true;btn.textContent='Guardando…';
+ try{let r;if(CLOUD.id&&!asNew)r=await CLOUD.sb.from('proyectos').update({nombre,datos}).eq('id',CLOUD.id).select('id').single();else r=await CLOUD.sb.from('proyectos').insert({nombre,datos}).select('id').single();
+  if(r.error)throw r.error;CLOUD.id=r.data.id;CLOUD.name=nombre;toast('Proyecto guardado en la nube.');cloudRender()}catch(e){toast('No se pudo guardar: '+e.message,6000);btn.disabled=false;btn.textContent='Guardar'}}
+document.addEventListener('click',async e=>{const t=e.target,id=t.id;if(!CLOUD.sb)return;
+ if(id==='bCloud'){$('#cloudDlg').hidden=false;$('#cloudDlg').style.display='flex';cloudRender()}
+ if(id==='cloudClose'||id==='cloudDlg'){$('#cloudDlg').hidden=true;$('#cloudDlg').style.display='none'}
+ const msg=m=>{const q=$('#cMsg');if(q)q.innerHTML=m},cred=()=>({email:$('#cEmail').value.trim(),password:$('#cPass').value});
+ if(id==='cIn'){const {error}=await CLOUD.sb.auth.signInWithPassword(cred());if(error)msg(`<span class="bad">${/confirm/i.test(error.message)?'Primero confirma tu correo con el enlace que te enviamos.':/invalid/i.test(error.message)?'Correo o contraseña incorrectos.':esc(error.message)}</span>`)}
+ if(id==='cUp'){const {data,error}=await CLOUD.sb.auth.signUp({...cred(),options:{emailRedirectTo:location.origin+location.pathname}});if(error)msg(`<span class="bad">${esc(error.message)}</span>`);else if(!data.session)msg('<span class="ok">Cuenta creada. Revisa tu correo y abre el enlace de confirmación; luego vuelve aquí y pulsa Entrar.</span>')}
+ if(id==='cReset'){const em=$('#cEmail').value.trim();if(!em)return msg('Escribe tu correo primero.');const {error}=await CLOUD.sb.auth.resetPasswordForEmail(em,{redirectTo:location.origin+location.pathname});msg(error?`<span class="bad">${esc(error.message)}</span>`:'<span class="ok">Te enviamos un correo para cambiar la contraseña.</span>')}
+ if(id==='cOut'){await CLOUD.sb.auth.signOut();CLOUD.id=null}
+ if(id==='cSave')cloudSave(false);if(id==='cSaveNew')cloudSave(true);
+ if(t.dataset.copen){const {data,error}=await CLOUD.sb.from('proyectos').select('id,nombre,datos').eq('id',t.dataset.copen).single();if(error)return toast('No se pudo abrir: '+error.message,6000);loadProj(data.datos);CLOUD.id=data.id;CLOUD.name=data.nombre;$('#cloudDlg').hidden=true;$('#cloudDlg').style.display='none';toast('Proyecto abierto: '+data.nombre)}
+ if(t.dataset.cdel){if(!confirm('¿Borrar el proyecto "'+t.dataset.cname+'" de la nube? No se puede deshacer.'))return;const {error}=await CLOUD.sb.from('proyectos').delete().eq('id',t.dataset.cdel);if(error)return toast(error.message,6000);if(CLOUD.id===t.dataset.cdel)CLOUD.id=null;cloudRender()}});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.target.id==='cPass'||e.target.id==='cEmail'))$('#cIn')?.click()});
+$('#bResetView').onclick=()=>{modelView.yaw=-0.75;modelView.pitch=0.5;modelView.fit();modelView.draw()};
+$('#bTop').onclick=()=>{modelView.yaw=0;modelView.pitch=1.5707;modelView.draw()};
+$('#chkSlab').onchange=()=>refreshModel(false);
+
+function init(re){['modelo','viga','col','lote','zap','memo'].forEach(buildSide);syncHeader();recompute();refreshModel(true);}
+modelView=new View3D($('#cvModel'));modelView.onPick=id=>{SEL=id;refreshModel(false)};
+init();
+const h0=(location.hash||'').slice(1);if(['modelo','viga','col','lote','zap','memo'].includes(h0))goto(h0);
+if(WEB)$('#bLive').hidden=false;
+cloudInit();
+if(WEB&&'serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+if(LOCAL){$('#bLive').hidden=false;fetch('/api/estado',{cache:'no-store'}).then(r=>r.json()).then(q=>{const el=$('#liveInfo');if(!el)return;el.innerHTML=q.ok?`<span class="ok">● ETABS ${esc(q.version)}</span><br><b>${esc(q.archivo||'(modelo sin guardar)')}</b>${q.analizado===false?'<br><span class="warn">Sin análisis: córrelo antes de leer.</span>':''}`:`<span class="bad">${esc(q.msg||'ETABS no responde')}</span>`}).catch(()=>{const el=$('#liveInfo');if(el)el.innerHTML='<span class="bad">El conector no responde. ¿Cerraste su ventana?</span>'})}
+(async()=>{try{if(!LOCAL&&window.claude&&window.claude.use){DL=await window.claude.use('downloads')}}catch(e){DL=null}if(!DL&&!LOCAL&&!WEB){const n=$('#dlNote');if(n)n.textContent='Las descargas se habilitan al abrir la app desde su página en claude.ai.'}})();
+</script>
+</body>
+</html>
