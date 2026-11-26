@@ -164,6 +164,8 @@ details summary{cursor:pointer;color:#0f766e;font-weight:600}
   <button data-t="col">🏛️ Columnas (P-M)</button>
   <button data-t="lote">📋 Cuadro de columnas</button>
   <button data-t="vlote">📐 Cuadro de vigas</button>
+  <button data-t="placa">▦ Placas</button>
+  <button data-t="deriva">📊 Derivas</button>
   <button data-t="zap">⬛ Zapatas</button>
   <button data-t="memo">📄 Memoria de cálculo</button>
   <span class="legend"><span><i style="background:#fff4c2;border-color:#f59e0b"></i>Dato a ingresar</span><span><i style="background:#d1fae5;border-color:#10b981"></i>Importado de ETABS</span><span><i style="background:#fff;border-color:#94a3b8"></i>Resultado calculado</span></span>
@@ -200,6 +202,16 @@ details summary{cursor:pointer;color:#0f766e;font-weight:600}
   <div class="main" id="m-vlote"></div>
 </section>
 
+<section class="view" id="v-placa">
+  <aside class="side" id="s-placa"></aside>
+  <div class="main" id="m-placa"></div>
+</section>
+
+<section class="view" id="v-deriva">
+  <aside class="side" id="s-deriva"></aside>
+  <div class="main" id="m-deriva"></div>
+</section>
+
 <section class="view" id="v-zap">
   <aside class="side" id="s-zap"></aside>
   <div class="main" id="m-zap"></div>
@@ -234,7 +246,7 @@ const NORMAS={
 };
 const DEF={
  proj:{nombre:'Edificio demo 4 niveles',ing:'Ing. Oswaldo Valverde Cielo',cip:'CIP 211780',ubic:'Lima, Perú',obs:'Diseño por resistencia según la norma seleccionada. Cargas de gravedad por área tributaria; momentos sísmicos ingresados del análisis sísmico (ETABS u otro). Verificar esbeltez de columnas y control de deflexiones cuando corresponda.'},
- norma:'E060',sis:'M',fc:210,fy:4200,lote:{rec:4,est:'3/8"',rmax:4},vlote:{rec:4,est:'3/8"',sup:'3/4"',inf:'5/8"'},
+ norma:'E060',sis:'M',fc:210,fy:4200,lote:{rec:4,est:'3/8"',rmax:4},vlote:{rec:4,est:'3/8"',sup:'3/4"',inf:'5/8"'},placa:{rec:4,est:'3/8"',bv:'3/8"',bh:'3/8"'},e030:{R:6,reg:'R',lim:'0.007'},
  model:{pisos:4,hp:3.0,sx:'6.85, 4.80, 5.20',sy:'5.50, 5.00, 4.50',vb:30,vh:60,cb:50,ch:50,losa:'Y',cm:0.55,cv:0.20},
  viga:{nombre:'VIGA Eje C (0.30x0.60) – Nivel 1',ejes:'1,2,3,4',b:30,h:60,rec:4,est:'3/8"',sup:'3/4"',inf:'5/8"',cw:50,luces:'6.85, 4.80, 5.20',wd:'2.60',wl:'0.95',pp:true,ms:9,izq:'emp',der:'emp',sism:true,etabs:null,tramo:0},
  col:{nombre:'Columna C2 (2-B) – Piso 1',b:50,h:50,rec:4,est:'3/8"',dc:'3/4"',nx:3,dx:'5/8"',ny:3,dy:'5/8"',hn:2.40,vh:60,etabs:'',
@@ -245,7 +257,7 @@ let S=structuredClone(DEF);
 let SEL={t:'vx',j:2,k:1};
 const R={};
 let DL=null;
-let ET=null;const ETK=new Set();let ETT=null,LOTE=null,VLOTE=null,VLPISO='';
+let ET=null;const ETK=new Set();let ETT=null,LOTE=null,VLOTE=null,VLPISO='',PLOTE=null,PLSEL='',PLPIER='';
 const LOCAL=location.protocol==='http:'&&/^(127\.0\.0\.1|localhost)$/.test(location.hostname);
 const WEB=!LOCAL&&location.protocol==='https:'&&!/claude/i.test(location.hostname)&&!(window.claude&&window.claude.use);
 const API=LOCAL?'':'http://127.0.0.1:8765';let LIVE=LOCAL;
@@ -692,6 +704,9 @@ function buildEtabsScene(){const faces=[],lines=[],labels=[],picks=[];const b=[1
    faces.push(...boxFaces(x-dx/2,x+dx/2,y-dy/2,y+dy/2,z0,z1,sel?'rgba(220,38,38,.9)':'rgba(148,163,184,.55)','rgba(51,65,85,.45)'));picks.push({id:{t:'ec',id:f.id},c:[x,y,(z0+z1)/2]})}
   else if(f.t==='V'){const sel=chain&&chain.has(f.id);const hh=s.h||0.5;faces.push(...prismFaces(f.p1,f.p2,s.b||0.25,hh,sel?'rgba(245,158,11,.9)':'rgba(203,213,225,.5)','rgba(51,65,85,.4)'));picks.push({id:{t:'ev',id:f.id},c:[(f.p1[0]+f.p2[0])/2,(f.p1[1]+f.p2[1])/2,f.p1[2]-hh/2]})}
   else lines.push({a:f.p1,b:f.p2,c:'#64748b',w:2})}
+ for(const w of (ET.walls||[])){if(!w.cb||!w.ct||!w.L)continue;const a=(w.ang||0)*Math.PI/180,ux=Math.cos(a)*w.L/2,uy=Math.sin(a)*w.L/2,x=w.cb[0],y=w.cb[1],z0=w.cb[2],z1=w.ct[2];if(!(z1>z0))continue;
+  [[x-ux,y-uy,z0],[x+ux,y+uy,z1]].forEach(p=>{for(let i=0;i<3;i++){b[i]=Math.min(b[i],p[i]);b[i+3]=Math.max(b[i+3],p[i])}});const sel=SEL&&SEL.t==='ew'&&SEL.id===w.id;
+  faces.push(...prismFaces([x-ux,y-uy,z1],[x+ux,y+uy,z1],w.t||0.2,z1-z0,sel?'rgba(220,38,38,.9)':'rgba(129,140,248,.5)','rgba(51,65,85,.45)'));picks.push({id:{t:'ew',id:w.id},c:[x,y,(z0+z1)/2]})}
  if(b[0]>1e8){return{faces,lines,picks,labels:[{p:[5,5,3],t:'Sin geometría: use la lista de elementos o el Cuadro de columnas',c:'#475569'}],bounds:[0,0,0,10,10,6]}}
  (ET.pisos||[]).forEach(p=>labels.push({p:[b[3]+1.6,b[4],p.z],t:p.n+' +'+Number(p.z).toFixed(2),c:'#475569'}));
  lines.push({a:[b[0]-1,b[1]-1,b[2]],b:[b[3]+1,b[1]-1,b[2]],c:'#94a3b8',dash:1},{a:[b[0]-1,b[1]-1,b[2]],b:[b[0]-1,b[4]+1,b[2]],c:'#94a3b8',dash:1});
@@ -722,7 +737,7 @@ function etColData(f){const s=etSec(f),rot=etRot(f),bx=rot?s.b:s.h,hy=rot?s.h:s.
  if(geo){const zmin=Math.min(...ET.frames.filter(q=>q.t==='C'&&q.p1).map(q=>Math.min(q.p1[2],q.p2[2])));isBase=Math.min(f.p1[2],f.p2[2])<zmin+0.03}else isBase=f.st===ET.baseStory;
  const lb=j=>j===bi?'base':'tope',cases=ends[0].o.K.length?{...ends[i].o,K:[0,1].flatMap(j=>ends[j].o.K.map(k=>({...k,n:k.n+' · '+lb(j)})))}:ends[i].o;
  return{b:bx?Math.round(bx*100):null,h:hy?Math.round(hy*100):null,hn:+Math.max(0.5,len-vh).toFixed(2),vh:Math.round(vh*100),cases,ends:ends.map(e=>e.o),top:i!==bi,baseCases:ends[bi].o,isBase,has:!!(f.f&&f.f.D&&f.f.D.length)}}
-function etSel(){const el=$('#selInfo');if(!el)return;if(!SEL||!(SEL.t==='ec'||SEL.t==='ev')){el.innerHTML='Haga clic en una viga o columna del modelo ETABS para traer su sección y sus fuerzas.';return}
+function etSel(){const el=$('#selInfo');if(!el)return;if(SEL&&SEL.t==='ew'){const w=(ET.walls||[]).find(q=>q.id===SEL.id);if(w){el.innerHTML=`<b>Placa ${esc(w.pier)} – ${esc(w.st)}</b><br>${w.L?`L = ${fx(w.L)} m · t = ${fx(w.t)} m`:'Sin dimensiones'}<div class="btns"><button class="btn" data-plsel="${esc(w.id)}">Diseñar placa →</button></div>`;return}}if(!SEL||!(SEL.t==='ec'||SEL.t==='ev')){el.innerHTML='Haga clic en una viga o columna del modelo ETABS para traer su sección y sus fuerzas.';return}
  const f=ET.frames.find(q=>q.id===SEL.id);if(!f){el.innerHTML='';return}const noRes='<span class="warn">Sin resultados: corra el análisis en ETABS y vuelva a exportar.</span>';
  if(SEL.t==='ec'){const d=etColData(f),nm=`Columna ${f.lab||f.id} – ${f.st||''}`;
   const dz=etDes(f.id);el.innerHTML=`<b>${esc(nm)}</b>${dz?'<br><span class="ok">'+etDesTxt(dz,true)+'</span>':''}<br>Sección ${esc(f.sec)}${d.b?`: ${d.b}×${d.h} cm`:' (no rectangular: ingrese b y h)'} · hn = ${fx(d.hn)} m<br>${d.has?`Fuerzas de ETABS en ${d.top?'el extremo superior':'la base'}:`:noRes}<table class="t" style="margin-top:4px"><tr><th>Caso</th><th>P</th><th>Mx</th><th>My</th><th>V</th></tr>${['D','L','SX','SY'].map(c=>`<tr><th>${{D:'CM',L:'CV',SX:'SX',SY:'SY'}[c]}</th><td>${fx(d.cases[c].p,1)}</td><td>${fx(d.cases[c].mx,1)}</td><td>${fx(d.cases[c].my,1)}</td><td>${fx(d.cases[c].v,1)}</td></tr>`).join('')}</table><div class="btns"><button class="btn" id="bToCol">Diseñar columna →</button>${d.isBase?'<button class="btn sec" id="bToZap">Diseñar zapata →</button>':''}</div>`;
@@ -734,9 +749,9 @@ function etSel(){const el=$('#selInfo');if(!el)return;if(!SEL||!(SEL.t==='ec'||S
   $('#bToViga').onclick=()=>{const n=bd.spans.length;Object.assign(S.viga,{nombre:`VIGA ${labs}${bh} – ${f.st||''}`,luces:bd.spans.map(q=>q.L.toFixed(2)).join(', '),ejes:Array.from({length:n+1},(_,i)=>i+1).join(','),etabs:{src:`${labs} – ${f.st||''}`,spans:bd.spans,ids:ch.map(c=>c.f.id)}});ETK.add('viga.nombre');
    if(s.b){S.viga.b=Math.round(s.b*100);S.viga.h=Math.round(s.h*100);ETK.add('viga.b');ETK.add('viga.h')}if(bd.cw){S.viga.cw=bd.cw;ETK.add('viga.cw')}buildSide('viga');recompute();goto('viga')}}}
 function etChip(){const c=$('#etChip');if(!c)return;c.classList.toggle('on',!!ET);c.textContent=ET?'ETABS ✓ '+(ET.archivo||'modelo'):'Sin ETABS';c.title=ET?(ET.archivo||''):''}
-function loadEtabs(o){if(!o||!Array.isArray(o.frames)||!o.frames.length)throw new Error('formato');ET=o;LOTE=null;VLOTE=null;if(o.map)etAgg(o);{const m={};o.frames.forEach(f=>{if(f.t==='C'&&f.f&&f.f.D&&f.f.D.length){const q=m[f.st]=m[f.st]||[0,0];q[0]+=Math.abs(f.f.D[0][1]);q[1]++}});o.baseStory=Object.keys(m).sort((x,y)=>m[y][0]/m[y][1]-m[x][0]/m[x][1])[0]||''}ETK.clear();S.viga.etabs=null;S.col.etabs='';
+function loadEtabs(o){if(!o||!Array.isArray(o.frames)||(!o.frames.length&&!(o.walls||[]).length))throw new Error('formato');o.walls=o.walls||[];ET=o;LOTE=null;VLOTE=null;if(o.map)etAgg(o);{const m={};o.frames.forEach(f=>{if(f.t==='C'&&f.f&&f.f.D&&f.f.D.length){const q=m[f.st]=m[f.st]||[0,0];q[0]+=Math.abs(f.f.D[0][1]);q[1]++}});o.baseStory=Object.keys(m).sort((x,y)=>m[y][0]/m[y][1]-m[x][0]/m[x][1])[0]||''}ETK.clear();S.viga.etabs=null;S.col.etabs='';
  if(o.materiales?.fc>0){S.fc=Math.round(o.materiales.fc);ETK.add('g.fc')}if(o.materiales?.fy>0){S.fy=Math.round(o.materiales.fy);ETK.add('g.fy')}if(o.archivo)S.proj.nombre=String(o.archivo).replace(/\.(edb|xlsx?|csv|json)$/i,'');
- SEL=null;init();goto('modelo');toast(`ETABS importado: ${o.frames.filter(f=>f.t==='C').length} columnas y ${o.frames.filter(f=>f.t==='V').length} vigas.`,4500)}
+ SEL=null;init();goto('modelo');toast(`ETABS importado: ${o.frames.filter(f=>f.t==='C').length} columnas, ${o.frames.filter(f=>f.t==='V').length} vigas${o.walls.length?', '+new Set(o.walls.map(w=>w.pier)).size+' placas':''}${o.drifts&&Object.keys(o.drifts).length?' y derivas':''}.`,4500)}
 document.addEventListener('click',e=>{const id=e.target.id;if(id==='bEtabs'||id==='bEtabs2')$('#fEtabs').click();
  if(id==='bEtOff'){delete S.col.cases.K;ET=null;ETT=null;LOTE=null;VLOTE=null;ETK.clear();S.viga.etabs=null;S.col.etabs='';SEL={t:'vx',j:2,k:1};init()}
  if(id==='bVigaManual'){S.viga.etabs=null;buildSide('viga');recompute()}});
@@ -745,12 +760,20 @@ const UF={tonf:1,tf:1,ton:1,kn:0.101972,kgf:0.001,kg:0.001,n:0.000101972,kip:0.4
 const nk=v=>String(v??'').toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g,'');
 const ufac=u=>{let f=1;String(u||'').toLowerCase().split('-').forEach(q=>{q=q.trim();if(UF[q]!=null)f*=UF[q];else if(UL[q]!=null)f*=UL[q]});return f};
 const ustress=(u,v)=>{const m=String(u||'').toLowerCase().match(/^([a-z]+)\/([a-z]+)/);if(m&&UF[m[1]]!=null&&UL[m[2]]!=null)return v*UF[m[1]]*1000/((UL[m[2]]*100)**2);return v>20000?v/10:v};
-const ettNew=()=>({fr:{},sec:{},asg:{},pts:{},con:{},fcm:{},fy:null,st:[],pat:{},tabs:[],ctype:{}});
+const ettNew=()=>({fr:{},sec:{},asg:{},pts:{},con:{},fcm:{},fy:null,st:[],pat:{},tabs:[],ctype:{},ps:{},pf:{},dr:{}});
 function etTable(rows,T){let hi=-1;for(let i=0;i<Math.min(rows.length,8);i++){const k=(rows[i]||[]).map(nk);if(k.filter(Boolean).length>=3&&['story','uniquename','name','material'].some(q=>k.includes(q))){hi=i;break}}
  if(hi<0)return false;const H=rows[hi].map(nk),col=(...ns)=>{for(const q of ns){const i=H.indexOf(q);if(i>=0)return i}return -1};let di=hi+1,U=null;const r1=rows[di]||[];
  if(r1.some(c=>typeof c==='string'&&/^(tonf|kn|kgf|n|kip|lb|m|cm|mm|in|ft)([-\/].*)?$/i.test(c.trim()))&&!r1.some(c=>typeof c==='number')){U=r1.map(c=>String(c??'').trim());di++}
  const uf=i=>U&&i>=0?ufac(U[i]):1,num=v=>typeof v==='number'?v:parseFloat(v),D=rows.slice(di).filter(r=>r&&r.some(c=>c!==null&&c!==''));
  const iSt=col('story'),iSta=col('station'),iP=col('p'),iM3=col('m3'),iU=col('uniquename');
+ T.ps=T.ps||{};T.pf=T.pf||{};T.dr=T.dr||{};const iPier=col('pier');
+ if(iPier>=0&&col('widthbottom')>=0){const iA=col('axisangle'),iWb=col('widthbottom'),iTb=col('thicknessbottom'),iMt=col('material'),cbI=['cgbottomx','cgbottomy','cgbottomz'].map(n=>col(n)),ctI=['cgtopx','cgtopy','cgtopz'].map(n=>col(n));
+  D.forEach(r=>{if(r[iPier]==null)return;const st=String(r[iSt]??''),pr=String(r[iPier]),v=i=>i>=0&&r[i]!=null?num(r[i])*uf(i):null;T.ps[st+'|'+pr]={st,pier:pr,ang:iA>=0?num(r[iA])||0:0,L:v(iWb),t:v(iTb),mat:iMt>=0?String(r[iMt]??''):'',cb:cbI.every(i=>i>=0)?cbI.map(v):null,ct:ctI.every(i=>i>=0)?ctI.map(v):null}});T.tabs.push('Secciones de placas (Pier)');return true}
+ if(iPier>=0&&iP>=0&&iM3>=0&&col('location')>=0){const iLoc=col('location'),iCase=col('outputcase','loadcasecombo','loadcase','load'),iCT=col('casetype'),ix=[iP,col('v2'),col('v3'),col('t'),col('m2'),iM3],fa=ix.map(uf);
+  D.forEach(r=>{if(r[iPier]==null||r[iCase]==null)return;const st=String(r[iSt]??''),pr=String(r[iPier]),id=st+'|'+pr,cs=String(r[iCase]),loc=/top|sup/i.test(String(r[iLoc]))?'top':'bot';if(iCT>=0&&r[iCT]!=null)T.ctype[cs]=String(r[iCT]);
+   const w=T.pf[id]=T.pf[id]||{st,pier:pr,raw:{}},c=w.raw[cs]=w.raw[cs]||{},val=ix.map((i,k)=>i>=0?(num(r[i])||0)*fa[k]:0);c[loc]=c[loc]?c[loc].map((q,k)=>Math.abs(val[k])>Math.abs(q)?val[k]:q):val});T.tabs.push('Fuerzas en placas (Pier)');return true}
+ if(col('drift')>=0&&col('direction')>=0&&iSt>=0){const iDr=col('drift'),iDi=col('direction'),iCase=col('outputcase','loadcasecombo','loadcase','load');
+  D.forEach(r=>{if(r[iCase]==null||r[iDr]==null)return;const cs=String(r[iCase]),st=String(r[iSt]),dir=/y/i.test(String(r[iDi]))?'Y':'X',q=((T.dr[cs]=T.dr[cs]||{})[st]=T.dr[cs][st]||{X:0,Y:0});q[dir]=Math.max(q[dir],Math.abs(num(r[iDr])||0))});T.tabs.push('Derivas de piso');return true}
  if(iSta>=0&&iP>=0&&iM3>=0){const kind=H.includes('column')?'C':H.includes('beam')?'V':'O',iLab=col('column','beam','brace','label'),iCase=col('outputcase','loadcasecombo','loadcase','load'),iStep=col('steptype'),iCT=col('casetype'),ix=[iP,col('v2'),col('v3'),col('t'),col('m2'),iM3],fa=ix.map(uf),fl=uf(iSta);
   D.forEach(r=>{if(r[iSta]==null||r[iCase]==null)return;const st=String(r[iSt]??''),lab=String(r[iLab]??''),id=iU>=0&&r[iU]!=null?String(r[iU]):st+'|'+lab;const f=T.fr[id]=T.fr[id]||{id,lab,st,t:kind,raw:{}};
    const cs=String(r[iCase]),stp=iStep>=0?String(r[iStep]??''):'';if(iCT>=0&&r[iCT]!=null)T.ctype[cs]=String(r[iCT]);((f.raw[cs]=f.raw[cs]||{})[stp]=f.raw[cs][stp]||[]).push([num(r[iSta])*fl,...ix.map((i,k)=>i>=0?(num(r[i])||0)*fa[k]:0)])});
@@ -776,18 +799,21 @@ function etKind(n,T){const ct=(T.ctype[n]||'').toLowerCase(),u=n.toUpperCase();i
 function etAgg(E){const g={D:[],L:[],SX:[],SY:[]};Object.entries(E.map).forEach(([c,k])=>{if(g[k])g[k].push(c)});E.casos=g;LOTE=null;VLOTE=null;E.ksel=E.ksel||{};
  E.frames.forEach(f=>{if(!f.fc)return;f.f={};for(const k in g){const ls=g[k].map(c=>f.fc[c]).filter(Boolean);if(!ls.length)continue;const m=Math.min(...ls.map(a=>a.length));f.f[k]=Array.from({length:m},(_,i)=>[ls[0][i][0],...[1,2,3,4,5,6].map(j=>+(k[0]==='S'?Math.max(...ls.map(a=>Math.abs(a[i][j]))):ls.reduce((s2,a)=>s2+a[i][j],0)).toFixed(3))])}});
  const sel=E.mode==='combos'?(E.kl||[]).filter(c=>E.ksel[c]):[];
- E.frames.forEach(f=>{f.K=[];if(!f.fk)return;sel.forEach(c=>{const st=f.fk[c];if(!st)return;const ks=Object.keys(st);ks.forEach(sp=>f.K.push({n:ks.length>1&&sp?`${c} (${sp})`:c,r:st[sp]}))})})}
+ E.frames.forEach(f=>{f.K=[];if(!f.fk)return;sel.forEach(c=>{const st=f.fk[c];if(!st)return;const ks=Object.keys(st);ks.forEach(sp=>f.K.push({n:ks.length>1&&sp?`${c} (${sp})`:c,r:st[sp]}))})});
+ (E.walls||[]).forEach(w=>{if(!w.fc)return;w.f={};for(const k in g){const ls=g[k].map(c=>w.fc[c]).filter(Boolean);if(!ls.length)continue;w.f[k]={};['bot','top'].forEach(loc=>{const a=ls.map(q=>q[loc]).filter(Boolean);if(a.length)w.f[k][loc]=[0,1,2,3,4,5].map(j=>+(k[0]==='S'?Math.max(...a.map(v=>Math.abs(v[j]))):a.reduce((s2,v)=>s2+v[j],0)).toFixed(3))})}
+  w.K=[];if(E.mode==='combos')(E.kl||[]).filter(c=>E.ksel[c]).forEach(c=>{if(w.fc[c])w.K.push({n:c,r:w.fc[c]})})})}
 function etBuild(T,name){const ids=new Set([...Object.keys(T.fr),...Object.keys(T.con)]),frames=[],cases=new Set(),used=new Set();
  ids.forEach(id=>{const a=T.fr[id],c=T.con[id],f={id,lab:a?a.lab:c.lab,st:a?a.st:c.st,t:a?a.t:c.kind,ang:(c&&c.ang)||0};f.sec=T.asg[id]||T.asg[f.st+'|'+f.lab]||'';if(f.sec)used.add(f.sec);
   if(c&&T.pts[c.i]&&T.pts[c.j]){f.p1=T.pts[c.i];f.p2=T.pts[c.j];const hz=Math.hypot(f.p2[0]-f.p1[0],f.p2[1]-f.p1[1]);f.t=hz<1e-3?'C':Math.abs(f.p2[2]-f.p1[2])<1e-3?'V':'O'}
   if(a){f.fc={};Object.entries(a.raw).forEach(([cs,steps])=>{const L=Object.values(steps);cases.add(cs);f.fc[cs]=L.length===1?L[0]:Array.from({length:Math.min(...L.map(q=>q.length))},(_,i)=>[L[0][i][0],...[1,2,3,4,5,6].map(j=>L.map(q=>q[i][j]).reduce((m,v)=>Math.abs(v)>Math.abs(m)?v:m,0))])})}
   frames.push(f)});
+ const walls=[...new Set([...Object.keys(T.pf||{}),...Object.keys(T.ps||{})])].map(id=>{const q=(T.ps||{})[id]||{},a=(T.pf||{})[id];if(a)Object.keys(a.raw).forEach(c=>cases.add(c));return{id:'W|'+id,pier:(a||q).pier,st:(a||q).st,ang:q.ang||0,L:q.L||null,t:q.t||null,mat:q.mat||'',cb:q.cb||null,ct:q.ct||null,fc:a?a.raw:null}});
  const secciones={};used.forEach(n=>{const q=T.sec[n];secciones[n]=q?{b:q.b,h:q.h,mat:q.mat,fc:T.fcm[q.mat]||null}:{b:null,h:null}});
  let pisos=[];if(T.pisos&&T.pisos.length)pisos=T.pisos;else if(T.st.length){let z=0;pisos=T.st.slice().reverse().map(q=>({n:q.n,z:+(z+=q.h).toFixed(3)}))}else{const m={};frames.forEach(f=>{if(f.t==='V'&&f.p1)m[f.st]=f.p1[2]});pisos=Object.entries(m).map(([n,z])=>({n,z})).sort((x,y)=>x.z-y.z)}
  const fcs=Object.values(secciones).map(q=>q.fc).filter(Boolean),map={},kl=[],hid=[];[...cases].forEach(c=>{const k=etKind(c,T);if(k==='X')hid.push(c);else if(k==='K')kl.push(c);else map[c]=etGuess(c,T)});
  frames.forEach(f=>{const a=T.fr[f.id];if(!a)return;f.fk={};kl.forEach(c=>{if(a.raw[c])f.fk[c]=a.raw[c]})});const ksel={};kl.forEach(c=>ksel[c]=!/ENV|DRIF|DERIV|SERV|DESPL/i.test(c));const mode=(Object.values(map).includes('D')||!kl.length)?'casos':'combos';
- return{fuente:'ETABS (tablas)',archivo:name,frames,secciones,pisos,kl,hid,ksel,mode,design:T.design||null,version:T.version||'',live:!!T.design,materiales:{fc:fcs.length?fcs.sort((x,y)=>fcs.filter(v=>v===x).length-fcs.filter(v=>v===y).length).pop():null,fy:T.fy},map,tabs:T.tabs.slice()}}
-function etApply(T,name){ETT=T;const o=etBuild(T,name);if(!o.frames.length){toast('Tabla agregada: '+T.tabs.join(', ')+'. Falta la tabla de fuerzas (Element Forces – Columns / Beams).',6000);return}loadEtabs(o)}
+ return{fuente:'ETABS (tablas)',archivo:name,frames,secciones,pisos,kl,hid,ksel,mode,design:T.design||null,version:T.version||'',live:!!T.design,materiales:{fc:fcs.length?fcs.sort((x,y)=>fcs.filter(v=>v===x).length-fcs.filter(v=>v===y).length).pop():null,fy:T.fy},map,tabs:T.tabs.slice(),walls,drifts:T.dr||{}}}
+function etApply(T,name){ETT=T;const o=etBuild(T,name);if(!o.frames.length&&!o.walls.length){toast('Tabla agregada: '+T.tabs.join(', ')+'. Falta la tabla de fuerzas (Element Forces – Columns / Beams o Pier Forces).',6000);return}loadEtabs(o)}
 document.addEventListener('change',async e=>{const t=e.target;
  if(t.id==='etPick'){if(t.value){const[k,id]=[t.value.slice(0,2),t.value.slice(3)];SEL={t:k,id};refreshModel(false)}return}
  if(t.id==='etMode'){ET.mode=t.value;etAgg(ET);buildSide('modelo');recompute();selInfo();toast(t.value==='combos'?'Se usarán las combinaciones de ETABS marcadas. Vuelva a enviar los elementos a diseño.':'Se usarán las combinaciones de la norma.',4500);return}
@@ -824,8 +850,8 @@ function etDesTxt(d,col){if(!d)return'';if(col)return d.opt===2?`ETABS (verifica
 /* ---- Cuadro de columnas (lote por tipo de sección) ---- */
 function colCands(b,h,rec,est){const out=[],dbe=dbar(est);for(const d of ['5/8"','3/4"','1"']){const db=dbar(d),cv=rec+dbe,sx=b-2*cv-db,sy=h-2*cv-db,lo=L=>Math.max(0,Math.ceil(L/(15+db)-1e-9)-1),hi=L=>Math.max(0,Math.floor(L/(db+Math.max(4,1.5*db))+1e-9)-1);
   for(let nx=lo(sx);nx<=hi(sx);nx++)for(let ny=lo(sy);ny<=hi(sy);ny++)out.push({dc:d,dx:d,dy:d,nx,ny,As:(4+2*nx+2*ny)*Abar(d)})}return out.sort((x,y)=>x.As-y.As)}
-function loteCompute(){const N=NORMAS[S.norma],P=S.lote,by={};ET.frames.forEach(f=>{if(f.t==='C')(by[f.sec||'(sin sección)']=by[f.sec||'(sin sección)']||[]).push(f)});
- return Object.keys(by).sort().map(sec=>{const fr=by[sec],d0=etColData(fr[0]),T={sec,n:fr.length,b:d0.b,h:d0.h};if(!d0.b){T.err='Sección no rectangular o sin dimensiones: agregue la tabla de secciones o diséñela a mano.';return T}
+function loteCompute(){const N=NORMAS[S.norma],P=S.lote,by={};ET.frames.forEach(f=>{if(f.t==='C'&&!isWallFrame(f))(by[f.sec||'(sin sección)']=by[f.sec||'(sin sección)']||[]).push(f)});
+ return Object.keys(by).sort().map(sec=>{const fr=by[sec],d0=etColData(fr[0]),T={sec,n:fr.length,b:d0.b,h:d0.h};T.obs=colObs(T.b,T.h);if(!d0.b){T.err='Sección no rectangular o sin dimensiones: agregue la tabla de secciones o diséñela a mano.';return T}
   const dem=[];fr.forEach(f=>{const d=etColData(f);if(d.has)d.ends.forEach(cs=>dem.push({f,cs,hn:d.hn}))});if(!dem.length){T.err='Sin fuerzas para este tipo.';return T}
   const ev=(c,list)=>{const C={b:T.b,h:T.h,rec:P.rec,est:P.est,...c,hn:1},sf=colSurface(C,colBars(C),S.fc,S.fy,N.phiC);let w={dcr:-1};const per={};
    for(const q of list){C.hn=q.hn;const cb=colCombos(q.cs,N);colSlender(C,cb,q.cs,S.fc);let m=0,mc=null;for(const k of cb){const v=k.unst?9:dcrOf(sf,k);if(v>m){m=v;mc=k}}q.d=m;per[q.f.id]=Math.max(per[q.f.id]||0,m);if(m>w.dcr)w={dcr:m,q,c:mc}}return{w,per}};
@@ -834,7 +860,7 @@ function loteCompute(){const N=NORMAS[S.norma],P=S.lote,by={};ET.frames.forEach(
   const q=r.w.q,C={b:T.b,h:T.h,rec:P.rec,est:P.est,dc:ch.dc,dx:ch.dx,dy:ch.dy,nx:ch.nx,ny:ch.ny,hn:q.hn},Rc=colDesign(C,q.cs,N,S.fc,S.fy);
   const etq=ET.design?fr.map(f=>ET.design.cols[f.id]).filter(q=>q&&q.opt!==2):[];Object.assign(T,{rot:etRot(fr[0]),so:Rc.tr.so,legsX:Rc.tr.legsX,legsY:Rc.tr.legsY,govId:q.f.id,etAs:etq.length?Math.max(...etq.map(z=>z.As)):null,c:ch,rho:ch.As/Ag,dcr:r.w.dcr,gov:{lab:q.f.lab||q.f.id,st:q.f.st,combo:r.w.c?r.w.c.n:''},cs:q.cs,hn:q.hn,tr:Rc.tr.txt,bad:r.w.dcr>1||Rc.msgs.some(m=>m[0]==='bad'),per:fr.map(f=>({id:f.id,lab:f.lab||f.id,st:f.st,d:r.per[f.id]})).sort((x,y)=>(y.d||0)-(x.d||0))});return T})}
 const loteKey=()=>JSON.stringify([S.norma,S.fc,S.fy,S.sis,S.lote,ET.archivo,ET.frames.length,ET.map||0]);
-function loteTable(btn){return`<table class="t"><tr><th class="l">Tipo (sección ETABS)</th><th>b × h (cm)</th><th>N° col.</th><th>Refuerzo</th><th>ρ (%)</th><th>D/C máx</th><th>Columna crítica</th><th class="l">Combinación</th><th class="l">Estribos</th>${LOTE.types.some(T=>T.etAs)?'<th>As app / ETABS (cm²)</th>':''}${btn?'<th></th>':''}</tr>${LOTE.types.map((T,i)=>T.err?`<tr><td class="l"><b>${esc(T.sec)}</b></td><td>${T.b?T.b+' × '+T.h:'—'}</td><td>${T.n}</td><td colspan="${(btn?7:6)+(LOTE.types.some(T=>T.etAs)?1:0)}" class="warn l">${esc(T.err)}</td></tr>`:`<tr><td class="l"><b>${esc(T.sec)}</b></td><td>${T.b} × ${T.h}</td><td>${T.n}</td><td><b>${4+2*T.c.nx+2*T.c.ny}Ø${T.c.dc}</b></td><td>${(T.rho*100).toFixed(2)}</td><td class="${T.bad?'bad':'ok'}">${fx(T.dcr)}${T.bad?' ✖':''}</td><td>${esc(T.gov.lab)} – ${esc(T.gov.st)}</td><td class="l">${esc(T.gov.combo)}</td><td class="l mono" style="font-size:11px">${esc(T.tr)}</td>${LOTE.types.some(T=>T.etAs)?(()=>{const a=(4+2*T.c.nx+2*T.c.ny)*Abar(T.c.dc);return`<td class="${T.etAs&&a<T.etAs*0.97?'warn':''}">${fx(a,1)} / ${T.etAs?fx(T.etAs,1):'—'}</td>`})():''}${btn?`<td><button class="btn" data-lote="${i}">Ver detalle →</button>${LIVE&&ET.live?` <button class="btn sec" data-lw="${i}" title="Escribir este armado en la sección de ETABS">→ ETABS</button>`:''}</td>`:''}</tr>`).join('')}</table>`}
+function loteTable(btn){return`<table class="t"><tr><th class="l">Tipo (sección ETABS)</th><th>b × h (cm)</th><th>N° col.</th><th>Refuerzo</th><th>ρ (%)</th><th>D/C máx</th><th>Columna crítica</th><th class="l">Combinación</th><th class="l">Estribos</th>${LOTE.types.some(T=>T.etAs)?'<th>As app / ETABS (cm²)</th>':''}${btn?'<th></th>':''}</tr>${LOTE.types.map((T,i)=>T.err?`<tr><td class="l"><b>${esc(T.sec)}</b></td><td>${T.b?T.b+' × '+T.h:'—'}</td><td>${T.n}</td><td colspan="${(btn?7:6)+(LOTE.types.some(T=>T.etAs)?1:0)}" class="warn l">${esc(T.err)}</td></tr>`:`<tr><td class="l"><b>${esc(T.sec)}</b>${obsHTML(T.obs)}</td><td>${T.b} × ${T.h}</td><td>${T.n}</td><td><b>${4+2*T.c.nx+2*T.c.ny}Ø${T.c.dc}</b></td><td>${(T.rho*100).toFixed(2)}</td><td class="${T.bad?'bad':'ok'}">${fx(T.dcr)}${T.bad?' ✖':''}</td><td>${esc(T.gov.lab)} – ${esc(T.gov.st)}</td><td class="l">${esc(T.gov.combo)}</td><td class="l mono" style="font-size:11px">${esc(T.tr)}</td>${LOTE.types.some(T=>T.etAs)?(()=>{const a=(4+2*T.c.nx+2*T.c.ny)*Abar(T.c.dc);return`<td class="${T.etAs&&a<T.etAs*0.97?'warn':''}">${fx(a,1)} / ${T.etAs?fx(T.etAs,1):'—'}</td>`})():''}${btn?`<td><button class="btn" data-lote="${i}">Ver detalle →</button>${LIVE&&ET.live?` <button class="btn sec" data-lw="${i}" title="Escribir este armado en la sección de ETABS">→ ETABS</button>`:''}</td>`:''}</tr>`).join('')}</table>`}
 function renderLote(){const el=$('#m-lote');if(!ET){el.innerHTML=`<div class="card"><h3>Cuadro de columnas</h3><p>Primero importe los datos de ETABS en la pestaña <b>Modelo 3D</b>. Aquí se diseñan de una sola vez todas las columnas, agrupadas por tipo de sección (C-1, C-2, C-3…).</p></div>`;return}
  if(!LOTE||LOTE.key!==loteKey())LOTE={key:loteKey(),types:loteCompute()};const nb=LOTE.types.filter(T=>T.bad||T.err).length;
  el.innerHTML=`<div class="card"><h3>Cuadro de columnas — ${LOTE.types.length} tipos, ${LOTE.types.reduce((a,T)=>a+T.n,0)} columnas<span class="sp">${NORMAS[S.norma].name} · f'c=${S.fc} · fy=${S.fy}</span></h3>${msgsHTML([nb?['bad',`${nb} tipo(s) requieren atención (aumentar sección o completar datos).`]:['ok','Todos los tipos cumplen con el refuerzo propuesto.']])}<div class="dwwrap" style="margin-top:8px">${loteTable(true)}</div>${LIVE&&ET.live?'<div class="btns"><button class="btn" data-lw="all">🔌 Enviar todo el cuadro a ETABS</button></div><p class="note">Escribe el refuerzo en las secciones de columna de ETABS (modo verificación) para que ETABS las revise con su propio diseño.</p>':''}
@@ -864,7 +890,7 @@ function vloteCompute(){const P=S.vlote,used=new Set(),out=[],save=S.viga,cmp=(a
  try{for(const f0 of bs){if(used.has(f0.id))continue;const ch=etChain(f0.id);if(!ch.length)continue;ch.forEach(c=>used.add(c.f.id));
    let o;try{o=etBeamObj(ch)}catch(e){out.push({id:f0.id,nombre:`VIGA ${f0.lab||f0.id} – ${f0.st||''}`,st:f0.st||'',err:'No se pudo armar la viga: '+e.message});continue}
    const {V,bd}=o;Object.assign(V,{rec:P.rec,est:P.est,sup:P.sup,inf:P.inf});
-   const it={id:ch[0].f.id,ids:ch.map(c=>c.f.id),nombre:V.nombre,st:ch[0].f.st||'',labs:o.labs,b:V.b,h:V.h,L:bd.spans.map(q=>q.L)};
+   const it={id:ch[0].f.id,ids:ch.map(c=>c.f.id),nombre:V.nombre,st:ch[0].f.st||'',labs:o.labs,b:V.b,h:V.h,L:bd.spans.map(q=>q.L)};it.obs=o.s.b?beamObs(V,bd):[];
    if(!bd.has){it.err='Sin fuerzas: corra el análisis en ETABS y vuelva a exportar.';out.push(it);continue}
    if(!o.s.b){it.err='Sección sin dimensiones (agregue la tabla de secciones).';out.push(it);continue}
    let B;S.viga=V;try{B=computeBeam()}catch(e){B={err:e.message}}finally{S.viga=save}
@@ -878,7 +904,7 @@ function vloteCompute(){const P=S.vlote,used=new Set(),out=[],save=S.viga,cmp=(a
      ok:sp.defl.dL<=sp.defl.limL&&sp.defl.dLT<=sp.defl.limT&&sp.crack.ok}})});
    out.push(it)}}finally{S.viga=save}
  return out}
-function vloteTable(it,btn){const et=it.some(q=>q.etT!=null);return`<table class="t"><tr><th class="l">Viga</th><th>Piso</th><th>b × h (cm)</th><th>Luces (m)</th><th>Mu⁻ máx (t·m)</th><th>Mu⁺ máx (t·m)</th><th>Corrido sup / inf</th><th>As sup / inf máx (cm²)</th>${et?'<th>ETABS As sup / inf (cm²)</th>':''}<th>Estado</th>${btn?'<th class="l">Tramos</th><th></th>':''}</tr>${it.map(q=>q.err?`<tr><td class="l"><b>${esc(q.nombre)}</b></td><td>${esc(q.st)}</td><td>${q.b?q.b+' × '+q.h:'—'}</td><td>${(q.L||[]).map(l=>fx(l)).join(' – ')||'—'}</td><td colspan="${(et?6:5)+(btn?2:0)}" class="warn l">${esc(q.err)}</td></tr>`:`<tr><td class="l"><b>${esc(q.nombre)}</b></td><td>${esc(q.st)}</td><td>${q.b} × ${q.h}</td><td>${q.L.map(l=>fx(l)).join(' – ')}</td><td>${fx(q.mneg)}</td><td>${fx(q.mpos)}</td><td>${q.nct}Ø${esc(S.vlote.sup)} / ${q.ncb}Ø${esc(S.vlote.inf)}</td><td>${fx(q.ast,1)} / ${fx(q.asb,1)}</td>${et?`<td class="${q.etT!=null&&(q.ast<q.etT*0.97||q.asb<q.etB*0.97)?'warn':''}">${q.etT!=null?fx(q.etT,1)+' / '+fx(q.etB,1):'—'}</td>`:''}<td class="${q.fail?'bad':'ok'}">${q.fail?'NO CUMPLE':'CUMPLE'}</td>${btn?`<td class="l">${q.spans.map((sp,k)=>`<button class="btn sec" style="padding:2px 8px;margin:1px" data-vl="${q.i}" data-tr="${k+1}" title="Tramo ${k+1}: ${fx(sp.L)} m">${k+1}</button>`).join('')}</td><td><button class="btn" data-vl="${q.i}" data-tr="0">Ver diseño →</button></td>`:''}</tr>`).join('')}</table>`}
+function vloteTable(it,btn){const et=it.some(q=>q.etT!=null);return`<table class="t"><tr><th class="l">Viga</th><th>Piso</th><th>b × h (cm)</th><th>Luces (m)</th><th>Mu⁻ máx (t·m)</th><th>Mu⁺ máx (t·m)</th><th>Corrido sup / inf</th><th>As sup / inf máx (cm²)</th>${et?'<th>ETABS As sup / inf (cm²)</th>':''}<th>Estado</th>${btn?'<th class="l">Tramos</th><th></th>':''}</tr>${it.map(q=>q.err?`<tr><td class="l"><b>${esc(q.nombre)}</b></td><td>${esc(q.st)}</td><td>${q.b?q.b+' × '+q.h:'—'}</td><td>${(q.L||[]).map(l=>fx(l)).join(' – ')||'—'}</td><td colspan="${(et?6:5)+(btn?2:0)}" class="warn l">${esc(q.err)}</td></tr>`:`<tr><td class="l"><b>${esc(q.nombre)}</b>${obsHTML(q.obs)}</td><td>${esc(q.st)}</td><td>${q.b} × ${q.h}</td><td>${q.L.map(l=>fx(l)).join(' – ')}</td><td>${fx(q.mneg)}</td><td>${fx(q.mpos)}</td><td>${q.nct}Ø${esc(S.vlote.sup)} / ${q.ncb}Ø${esc(S.vlote.inf)}</td><td>${fx(q.ast,1)} / ${fx(q.asb,1)}</td>${et?`<td class="${q.etT!=null&&(q.ast<q.etT*0.97||q.asb<q.etB*0.97)?'warn':''}">${q.etT!=null?fx(q.etT,1)+' / '+fx(q.etB,1):'—'}</td>`:''}<td class="${q.fail?'bad':'ok'}">${q.fail?'NO CUMPLE':'CUMPLE'}</td>${btn?`<td class="l">${q.spans.map((sp,k)=>`<button class="btn sec" style="padding:2px 8px;margin:1px" data-vl="${q.i}" data-tr="${k+1}" title="Tramo ${k+1}: ${fx(sp.L)} m">${k+1}</button>`).join('')}</td><td><button class="btn" data-vl="${q.i}" data-tr="0">Ver diseño →</button></td>`:''}</tr>`).join('')}</table>`}
 function renderVlote(){const el=$('#m-vlote');if(!ET){el.innerHTML=`<div class="card"><h3>Cuadro de vigas</h3><p>Primero importe los datos de ETABS en la pestaña <b>Modelo 3D</b>. Aquí se diseñan de una sola vez todas las vigas del modelo, cada una con sus propias fuerzas, y se puede abrir el diseño de cualquier tramo.</p></div>`;return}
  if(!ET.frames.some(f=>f.t==='V')){el.innerHTML=`<div class="card"><h3>Cuadro de vigas</h3><p class="warn">El modelo importado no tiene vigas. Agregue al Excel la tabla <b>Element Forces – Beams</b> (y <b>Beam Object Connectivity</b> para unir los tramos).</p></div>`;return}
  if(!VLOTE||VLOTE.key!==vloteKey())VLOTE={key:vloteKey(),items:vloteCompute()};
@@ -898,6 +924,114 @@ document.addEventListener('click',e=>{const a=e.target.closest('[data-vtr]');if(
  const b=e.target.closest('[data-vl]');if(b&&VLOTE){const q=VLOTE.items[+b.dataset.vl];if(q)etToViga(q.id,+b.dataset.tr,true);return}
  const c=e.target.closest('[data-colid]');if(c&&LOTE){etToCol(c.dataset.colid,LOTE.types[+c.dataset.ty])}});
 document.addEventListener('change',e=>{if(e.target.id==='vlPiso'){VLPISO=e.target.value;renderVlote()}});
+
+
+/* ---- Observaciones de dimensionamiento sísmico ---- */
+const obsHTML=o=>o&&o.length?`<br><span class="warn" style="font-size:11px;font-weight:400">⚠ ${o.map(esc).join(' · ')}</span>`:'';
+function colObs(b,h){const o=[];if(!b||!h)return o;const mn=Math.min(b,h),mx=Math.max(b,h);if(mn<25)o.push('dimensión menor < 25 cm');if(S.sis==='P'&&mn/mx<0.4)o.push('relación b/h < 0.4 (pórtico especial)');return o}
+function beamObs(V,bd){const o=[];if(V.b<25)o.push('b < 25 cm');if(V.b<0.25*V.h)o.push('b < 0.25·h');const cw=bd.cw||0;bd.spans.forEach((q,k)=>{const ln=q.L*100-cw;if(ln<4*V.h)o.push(`tramo ${k+1}: luz libre < 4h (viga de gran peralte, revisar con puntal-tensor)`)});return o}
+const isWallFrame=f=>{if(!f||f.t!=='C')return false;const s=etSec(f);return !!(s.b&&s.h&&Math.max(s.b,s.h)/Math.min(s.b,s.h)>=4)};
+const hasWalls=()=>!!ET&&((ET.walls||[]).length>0||ET.frames.some(isWallFrame));
+function ensureLotes(){if(ET.frames.some(f=>f.t==='C'&&!isWallFrame(f))&&(!LOTE||LOTE.key!==loteKey()))LOTE={key:loteKey(),types:loteCompute()};
+ if(ET.frames.some(f=>f.t==='V')&&(!VLOTE||VLOTE.key!==vloteKey()))VLOTE={key:vloteKey(),items:vloteCompute()};
+ if(hasWalls()&&(!PLOTE||PLOTE.key!==ploteKey()))PLOTE={key:ploteKey(),items:ploteCompute()}}
+const colPerTable=()=>`<table class="t"><tr><th class="l">Tipo</th><th>Columna</th><th>Piso</th><th>b × h (cm)</th><th>Refuerzo</th><th>D/C</th><th>Estado</th></tr>${LOTE.types.filter(T=>!T.err).flatMap(T=>T.per.map(q=>`<tr><td class="l">${esc(T.sec)}</td><td>${esc(q.lab)}</td><td>${esc(q.st)}</td><td>${T.b} × ${T.h}</td><td>${4+2*T.c.nx+2*T.c.ny}Ø${T.c.dc}</td><td>${q.d==null?'—':fx(q.d)}</td><td class="${q.d==null?'warn':q.d>1?'bad':'ok'}">${q.d==null?'sin fuerzas':q.d>1?'NO CUMPLE':'CUMPLE'}</td></tr>`)).join('')}</table>`;
+const vloteSpansTable=items=>`<table class="t"><tr><th class="l">Viga</th><th>Tramo</th><th>Luz (m)</th><th>Mu⁻ izq / Mu⁺ / Mu⁻ der (t·m)</th><th>As req. (cm²)</th><th>Sup. izq</th><th>Inferior</th><th>Sup. der</th><th>Vu / φVc (t)</th><th class="l">Estribos</th></tr>${items.filter(q=>!q.err).flatMap(q=>q.spans.map((sp,k)=>`<tr><td class="l">${esc(q.nombre)}</td><td>${k+1}</td><td>${fx(sp.L)}</td><td>${fx(sp.ml)} / ${fx(sp.mp)} / ${fx(sp.mr)}</td><td>${sp.As.map(a=>fx(a)).join(' / ')}</td><td>${sp.sl}</td><td>${sp.inf}</td><td>${sp.sr}</td><td>${fx(sp.Vu)} / ${fx(sp.phiVc)}</td><td class="l mono" style="font-size:11px">${esc(sp.est)}</td></tr>`)).join('')}</table>`;
+
+/* ---- Placas (muros) ---- */
+function wCases(w,loc){if(!w.f&&!(w.K&&w.K.length))return null;const r={};let any=false;['D','L','SX','SY'].forEach(c=>{const a=w.f&&w.f[c]&&w.f[c][loc];if(a)any=true;const q=c[0]==='S',v=a||[0,0,0,0,0,0];r[c]={p:+(q?Math.abs(v[0]):-v[0]).toFixed(2),mx:+(q?Math.abs(v[5]):v[5]).toFixed(2),my:+(q?Math.abs(v[4]):v[4]).toFixed(2),v:+Math.abs(v[1]).toFixed(2)}});
+ r.K=(w.K||[]).filter(k=>k.r[loc]).map(k=>{const v=k.r[loc];return{n:k.n+' · '+(loc==='bot'?'base':'tope'),P:+(-v[0]).toFixed(2),mx:+v[5].toFixed(2),my:+v[4].toFixed(2),v:+Math.abs(v[1]).toFixed(2)}});if(!r.K.length)delete r.K;return any||r.K?r:null}
+function wallItems(){const out=[];
+ (ET.walls||[]).forEach(w=>out.push({id:w.id,pier:w.pier,st:w.st,L:w.L?Math.round(w.L*100):null,t:w.t?Math.round(w.t*100):null,src:'Pier',zb:w.cb?w.cb[2]:null,zt:w.ct?w.ct[2]:null,ends:['bot','top'].map(l=>wCases(w,l))}));
+ ET.frames.forEach(f=>{if(!isWallFrame(f))return;const d=etColData(f),sw=(d.b||0)>(d.h||0),cv=o=>{if(!o)return null;const r={};['D','L','SX','SY'].forEach(c=>{const x=o[c];r[c]=sw?{p:x.p,mx:x.my,my:x.mx,v:x.v}:{...x}});if(o.K&&o.K.length)r.K=o.K.map(k=>sw?{...k,mx:k.my,my:k.mx}:{...k});return r};
+  const bi=f.p1&&f.p1[2]>f.p2[2]?1:0,z=f.p1?[Math.min(f.p1[2],f.p2[2]),Math.max(f.p1[2],f.p2[2])]:[null,null];
+  out.push({id:f.id,pier:f.lab||f.id,st:f.st||'',L:Math.max(d.b,d.h),t:Math.min(d.b,d.h),src:'Columna tipo muro',zb:z[0],zt:z[1],ends:d.has?[cv(d.ends[bi]),cv(d.ends[1-bi])]:[null,null]})});
+ return out}
+function wallBars(Lc,tc,P,nb,db,lb,nl,dv,sv){const bars=[],cv=P.rec+dbar(P.est),x0=tc/2-cv-dbar(db)/2,y0=Lc/2-cv-dbar(db)/2,per=nb/2,span=Math.max(0,lb-2*cv-dbar(db));
+ [1,-1].forEach(sg=>{for(let k=0;k<per;k++){const y=sg*(y0-(per>1?span*k/(per-1):0));[-1,1].forEach(sx=>bars.push({x:sx*x0,y,A:Abar(db),d:dbar(db),t:'b'}))}});
+ const yw=Lc/2-lb,nseg=Math.max(1,Math.ceil(2*yw/sv)),xw=nl>1?tc/2-P.rec-dbar(dv)/2:0;if(yw>0)for(let k=1;k<nseg;k++){const y=-yw+2*yw*k/nseg;(nl>1?[-xw,xw]:[0]).forEach(x=>bars.push({x,y,A:Abar(dv),d:dbar(dv),t:'w'}))}
+ return bars}
+function wallMn(sf,P){let best=null;for(const th of [90,270]){const cu=sf.curves.find(c=>c.th===th);if(!cu)continue;const p=cu.pts;for(let i=0;i<p.length-1;i++){const a=p[i],b=p[i+1];if((a.Pt-P)*(b.Pt-P)<=0&&a.Pt!==b.Pt){const f=(P-a.Pt)/(b.Pt-a.Pt),M=Math.abs(a.Mxt+f*(b.Mxt-a.Mxt)),c=a.c+f*(Math.min(b.c,1e5)-a.c);if(!best||M<best.M)best={M,c};break}}}return best||{M:0,c:0}}
+const fl25=v=>Math.max(5,Math.floor(v/2.5+1e-9)*2.5);
+function wallDesign(q){const N=NORMAS[S.norma],P=S.placa,fc=S.fc,fy=S.fy,R=+S.e030.R||6,o={...q,msgs:[]};
+ if(!q.L||!q.t){o.err='Sección sin dimensiones: agregue la tabla Pier Section Properties.';return o}
+ const Lc=q.L,tc=q.t,Acw=Lc*tc,sq=Math.sqrt(fc),r=(q.hm||3)/(Lc/100),cbs=[];q.ends.forEach((cs,j)=>{if(cs)colCombos(cs,N).forEach(k=>cbs.push({...k,loc:j}))});
+ if(!cbs.length||cbs.every(k=>!k.P&&!k.Mx&&!k.V)){o.err='Sin fuerzas: corra el análisis y exporte Pier Forces.';return o}
+ const kV=cbs.reduce((a,k)=>k.V>a.V?k:a,cbs[0]),Vu=kV.V,I=tc*Lc**3/12,sig=k=>k.P*1000/Acw+Math.abs(k.Mx)*1e5*(Lc/2)/I,kE=cbs.reduce((a,k)=>sig(k)>sig(a)?k:a,cbs[0]),sigmax=sig(kE),EB=sigmax>=0.2*fc;
+ const nl=(tc>=20||Vu*1000>0.53*sq*Acw)?2:1,smax=Math.min(3*tc,S.norma==='E060'?40:45),hiV=Vu*1000>0.27*sq*Acw,rminH=hiV?0.0025:0.0020,rminV=hiV?0.0025:0.0015;
+ const pick=(rho,b0)=>{const ops=[b0,...['3/8"','1/2"','5/8"','3/4"'].filter(x=>Abar(x)>Abar(b0))];for(let i=0;i<ops.length;i++){const sv=nl*Abar(ops[i])/(rho*tc);if(sv>=10||i===ops.length-1){const s2=fl25(Math.min(sv,smax));return{bar:ops[i],s:s2,rho:nl*Abar(ops[i])/(s2*tc)}}}};
+ let web=pick(rminV,P.bv);const cv0=P.rec+dbar(P.est),lbMin=Math.max(30,tc);
+ const evalB=bars=>{const sf=colSurface({b:tc,h:Lc},bars,fc,fy,N.phiC);let m=0,mk=cbs[0];for(const k of cbs){const v=dcrOf(sf,k);k.d=v;if(v>m){m=v;mk=k}}return{sf,dcr:m,k:mk,bars}};
+ const cands=[];for(const db of ['5/8"','3/4"','1"'])for(const nb of [4,6,8,10,12,14,16])cands.push({db,nb,As:nb*Abar(db)});cands.sort((a,b)=>a.As-b.As);
+ const lbFor=(c,lb)=>Math.max(lb,Math.ceil(((c.nb/2-1)*(dbar(c.db)+2.5)+2*cv0+dbar(c.db))/5)*5);
+ const search=lm=>{for(const c of cands){const lb=lbFor(c,lm);if(lb>Lc/2-10)continue;const e=evalB(wallBars(Lc,tc,P,c.nb,c.db,lb,nl,web.bar,web.s));if(e.dcr<=1)return{ch:{...c,lb},ev:e}}const c=cands[cands.length-1],lb=Math.min(lbFor(c,lm),Math.max(lm,Lc/2-10));return{ch:{...c,lb},ev:evalB(wallBars(Lc,tc,P,c.nb,c.db,lb,nl,web.bar,web.s))}};
+ let {ch,ev}=search(lbMin),mE=wallMn(ev.sf,kE.P);
+ if(EB){const lb2=Math.ceil(Math.max(lbMin,mE.c-0.1*Lc,mE.c/2)/5)*5;if(lb2>ch.lb&&lb2<Lc/2-10){({ch,ev}=search(lb2));mE=wallMn(ev.sf,kE.P)}}
+ const mn=wallMn(ev.sf,kV.P),Mua=Math.abs(kV.Mx);let fa,famsg;
+ if(S.norma==='E060'){fa=Mua>1e-3?Math.min(Math.max(mn.M/Mua,1),R):R;famsg=`Vu = Vua·(Mn/Mua) = ${fx(Vu)}·(${fx(mn.M)}/${fx(Mua)}), con 1 ≤ Mn/Mua ≤ R = ${R} → factor ${fx(fa)}`}
+ else{const Mpr=1.25*mn.M,Om=r<=1.5?1:Math.max(Mua>1e-3?Mpr/Mua:1.5,1.5),om=r<2?1:(q.ns||1)<=6?0.9+(q.ns||1)/10:Math.min(1.3+(q.ns||1)/30,1.8);fa=Math.min(Om*om,3);famsg=`Ve = Ωv·ωv·Vu ; Ωv = ${fx(Om)} (Mpr ≈ 1.25·Mn = ${fx(Mpr)} t·m), ωv = ${fx(om)} → factor ${fx(fa)} (≤ 3)`}
+ const ac=r<=1.5?0.8:r>=2?0.53:0.8-(r-1.5)/0.5*0.27,phiV=N.phiV,Vc=ac*sq*Acw/1000,Vnmax=2.6*sq*Acw/1000,Vud=Vu*fa,rhq=(Vud/phiV-Vc)*1000/(Acw*fy),H=pick(Math.max(rminH,rhq),P.bh),Vs=H.rho*Acw*fy/1000,phiVn=phiV*Math.min(Vc+Vs,Vnmax);
+ let rv=rminV;if(r<=2.5)rv=Math.max(rminV,Math.min(0.0025+0.5*(2.5-r)*(H.rho-0.0025),H.rho));
+ if(rv>web.rho*1.001){web=pick(rv,P.bv);ev=evalB(wallBars(Lc,tc,P,ch.nb,ch.db,ch.lb,nl,web.bar,web.s))}
+ const se=EB?fl25(Math.min(tc/3,6*dbar(ch.db),15)):fl25(Math.min(16*dbar(ch.db),48*dbar(P.est),tc,25)),Pu=Math.max(...cbs.map(k=>k.P)),Mu=Math.max(...cbs.map(k=>Math.abs(k.Mx)));
+ const mg=o.msgs;if(tc<15)mg.push(['bad','Espesor menor a 15 cm.']);if(ev.dcr>1)mg.push(['bad',`Flexocompresión: D/C = ${fx(ev.dcr)} con el máximo refuerzo probado; aumente longitud o espesor.`]);
+ if(Vud/phiV>Vnmax)mg.push(['bad',`Corte: Vu/φ = ${fx(Vud/phiV)} t excede Vn,máx = 2.6√f'c·Acw = ${fx(Vnmax)} t; aumente el espesor.`]);
+ if(EB)mg.push(['warn',`Requiere elementos de borde confinados: σ = ${fx(sigmax,1)} kg/cm² ≥ 0.2f'c = ${fx(0.2*fc,1)} kg/cm².`]);if(Pu>0.35*0.85*fc*Acw/1000)mg.push(['warn','Carga axial alta (Pu > 0.35·P0 aprox.): revise la ductilidad de la placa.']);
+ if(r<2)mg.push(['warn',`Placa baja (hm/lm = ${fx(r)}): predomina el corte; verifique el deslizamiento en la base.`]);
+ Object.assign(o,{Lc,tc,r,hm:q.hm,Pu,Mu,Vu,fa,famsg,Vud,Vc,Vs,phiVn,Vnmax,ac,H,web,nl,smax,ch,EB,sigmax,c:mE.c,se,dcr:ev.dcr,kgov:ev.k,cbs,bars:ev.bars,rminH,rminV,rv,
+  fail:ev.dcr>1||Vud>phiVn*1.001||Vud/phiV>Vnmax||tc<15});if(!mg.length)mg.push(['ok','La placa cumple flexocompresión, corte y cuantías mínimas.']);return o}
+const ploteKey=()=>JSON.stringify([S.norma,S.fc,S.fy,S.placa,S.e030&&S.e030.R,ET&&ET.archivo,ET&&ET.frames.length,ET&&(ET.walls||[]).length,ET&&ET.map||0,ET&&ET.mode||'',ET&&ET.ksel||0]);
+function ploteCompute(){const items=wallItems(),grp={},cmp=(a,b)=>String(a||'').localeCompare(String(b||''),undefined,{numeric:true});items.forEach(q=>(grp[q.pier]=grp[q.pier]||[]).push(q));
+ Object.values(grp).forEach(g=>{const hm=g.reduce((a,q)=>a+(q.zt!=null&&q.zb!=null&&q.zt>q.zb?q.zt-q.zb:3),0);g.forEach(q=>{q.hm=hm;q.ns=g.length})});
+ items.sort((a,b)=>cmp(a.pier,b.pier)||((b.zb??0)-(a.zb??0))||cmp(b.st,a.st));return items.map(q=>{try{return wallDesign(q)}catch(e){console.error(e);return{...q,err:'Error de cálculo: '+e.message}}})}
+const placaCrit=()=>`Flexocompresión biaxial por compatibilidad de deformaciones con núcleos en los extremos y malla distribuida; corte con Vc = αc√f'c·Acw (αc entre 0.80 y 0.53 según hm/lm), amplificado por capacidad ${S.norma==='E060'?'(Mn/Mua ≤ R)':'(Ωv·ωv)'}; elementos de borde por el método de esfuerzos (σ ≥ 0.2f'c) con longitud ≥ máx(c − 0.1lm, c/2); cuantías mínimas 0.0025 (0.0020/0.0015 si Vu ≤ 0.27√f'c·Acw), espaciamiento ≤ mín(3t, ${S.norma==='E060'?40:45} cm) y dos capas si t ≥ 20 cm o Vu > 0.53√f'c·Acw.`;
+const malla=(nl,b)=>`${nl>1?'2 capas ':''}Ø${b.bar} @ ${fx(b.s,1)}`;
+function ploteTable(it,btn){return`<table class="t"><tr><th class="l">Placa</th><th>Piso</th><th>L × t (cm)</th><th>Pu máx (t)</th><th>Mu máx (t·m)</th><th>Vu → Vu diseño (t)</th><th>φVn (t)</th><th>Núcleos (c/extremo)</th><th>Malla vertical</th><th>Malla horizontal</th><th>Borde</th><th>D/C</th><th>Estado</th>${btn?'<th></th>':''}</tr>${it.map(q=>q.err?`<tr><td class="l"><b>${esc(q.pier)}</b></td><td>${esc(q.st)}</td><td>${q.L&&q.t?q.L+' × '+q.t:'—'}</td><td colspan="${btn?11:10}" class="warn l">${esc(q.err)}</td></tr>`:`<tr${btn&&q.id===PLSEL?' style="background:#fef3c7"':''}><td class="l"><b>${esc(q.pier)}</b></td><td>${esc(q.st)}</td><td>${q.Lc} × ${q.tc}</td><td>${fx(q.Pu,1)}</td><td>${fx(q.Mu,1)}</td><td>${fx(q.Vu,1)} → ${fx(q.Vud,1)}</td><td>${fx(q.phiVn,1)}</td><td>${q.ch.nb}Ø${q.ch.db} (${q.ch.lb} cm)</td><td>${malla(q.nl,q.web)}</td><td>${malla(q.nl,q.H)}</td><td class="${q.EB?'warn':''}">${q.EB?'Confinado':'No requiere'}</td><td class="${q.dcr>1?'bad':'ok'}">${fx(q.dcr)}</td><td class="${q.fail?'bad':'ok'}">${q.fail?'NO CUMPLE':'CUMPLE'}</td>${btn?`<td><button class="btn sec" data-plsel="${esc(q.id)}">Ver análisis →</button></td>`:''}</tr>`).join('')}</table>`}
+function wallSVG(q){const W=760,pad=24,sx=(W-2*pad)/q.Lc,hp=Math.max(q.tc*sx,34),sy=hp/q.tc,H=hp+2*pad+18,X=y=>pad+(y+q.Lc/2)*sx,Y=x=>pad+(x+q.tc/2)*sy;
+ let g=`<rect x="${pad}" y="${pad}" width="${q.Lc*sx}" height="${hp}" fill="#e2e8f0" stroke="#334155"/>`;[[-q.Lc/2,-q.Lc/2+q.ch.lb],[q.Lc/2-q.ch.lb,q.Lc/2]].forEach(([a,b])=>g+=`<rect x="${X(a)}" y="${pad}" width="${(b-a)*sx}" height="${hp}" fill="${q.EB?'#fde68a':'#cbd5e1'}" stroke="#334155" stroke-dasharray="4 3"/>`);
+ q.bars.forEach(b=>g+=`<circle cx="${X(b.y)}" cy="${Y(b.x)}" r="${Math.max(2,b.d*Math.min(sx,sy)/2)}" fill="${b.t==='b'?'#dc2626':'#2563eb'}"/>`);
+ g+=`<text x="${pad}" y="${H-6}" font-size="12" fill="#334155">L = ${q.Lc} cm · t = ${q.tc} cm · núcleos ${q.ch.nb}Ø${q.ch.db} c/extremo (${q.ch.lb} cm${q.EB?', elemento de borde confinado':''}) · malla ${malla(q.nl,q.web)} vertical</text>`;
+ return`<svg viewBox="0 0 ${W} ${H}" width="100%" style="max-width:${W}px">${g}</svg>`}
+function renderPlaca(){const el=$('#m-placa');const help=`<p>En ETABS asigne <b>Pier Labels</b> a los muros (Assign → Shell → Pier Label), corra el análisis y exporte <b>Pier Forces</b> (Analysis Results → Element Output → Wall Output) y <b>Pier Section Properties</b>. Las columnas modeladas como barra con lm/t ≥ 4 también se diseñan aquí.</p>`;
+ if(!ET){el.innerHTML=`<div class="card"><h3>Placas</h3><p>Primero importe los datos de ETABS en la pestaña <b>Modelo 3D</b>.</p>${help}</div>`;return}
+ if(!hasWalls()){el.innerHTML=`<div class="card"><h3>Placas</h3><p class="warn">El modelo importado no tiene placas.</p>${help}</div>`;return}
+ if(!PLOTE||PLOTE.key!==ploteKey())PLOTE={key:ploteKey(),items:ploteCompute()};
+ const all=PLOTE.items.map((q,i)=>({...q,i})),piers=[...new Set(all.map(q=>q.pier))];if(PLPIER&&!piers.includes(PLPIER))PLPIER='';const it=all.filter(q=>!PLPIER||q.pier===PLPIER);
+ if(!PLSEL||!all.some(q=>q.id===PLSEL))PLSEL=(it.find(q=>!q.err)||{}).id||'';const d=all.find(q=>q.id===PLSEL),nb=all.filter(q=>q.fail).length,ne=all.filter(q=>q.err).length;
+ let h=`<div class="card"><h3>Cuadro de placas — ${piers.length} placas, ${all.length} tramos por piso<span class="sp">${NORMAS[S.norma].name} · f'c=${S.fc} · fy=${S.fy} · R=${S.e030.R}</span></h3>${msgsHTML([nb?['bad',`${nb} placa(s)-piso no cumplen: revise el detalle.`]:['ok','Todas las placas diseñadas cumplen.'],...(ne?[['warn',`${ne} placa(s)-piso sin datos suficientes.`]]:[])])}
+ <div class="f" style="max-width:280px;margin-top:8px"><label>Placa</label><select id="plPier" style="min-width:220px"><option value="">Todas (${all.length})</option>${piers.map(p=>`<option value="${esc(p)}"${p===PLPIER?' selected':''}>${esc(p)} (${all.filter(q=>q.pier===p).length} pisos)</option>`).join('')}</select></div>
+ <div class="dwwrap" style="margin-top:8px">${ploteTable(it,true)}</div><p class="note">${esc(placaCrit())}</p></div>`;
+ if(d&&!d.err){const top=d.cbs.slice().sort((a,b)=>(b.d||0)-(a.d||0)).slice(0,12),kp=(t,v,c)=>`<div class="kpi"><span>${t}</span><b${c?` class="${c}"`:''}>${v}</b></div>`;
+  h+=`<div class="card"><h3>Placa ${esc(d.pier)} – ${esc(d.st)}<span class="sp">${esc(d.src)} · hm = ${fx(d.hm)} m · hm/lm = ${fx(d.r)}</span></h3>
+  <div class="kpis">${kp('L × t',d.Lc+' × '+d.tc+' cm')}${kp('Núcleos c/extremo',`${d.ch.nb}Ø${d.ch.db} en ${d.ch.lb} cm`)}${kp('Estribos de núcleo',`Ø${S.placa.est} @ ${fx(d.se,1)} cm`)}${kp('Malla vertical',malla(d.nl,d.web))}${kp('Malla horizontal',malla(d.nl,d.H))}${kp('D/C flexocompresión',fx(d.dcr),d.dcr>1?'bad':'ok')}${kp('Vu diseño / φVn',fx(d.Vud,1)+' / '+fx(d.phiVn,1)+' t',d.Vud>d.phiVn*1.001?'bad':'ok')}${kp('Elemento de borde',d.EB?'Confinado':'No requiere',d.EB?'warn':'ok')}</div>
+  <div style="margin-top:8px">${msgsHTML(d.msgs)}</div><div class="dwwrap" style="margin-top:8px">${wallSVG(d)}</div>
+  <h4 style="margin-top:10px">Cálculo</h4>
+  <div class="eq">Acw = lm·t = ${d.Lc}·${d.tc} = ${fx(d.Lc*d.tc,0)} cm² ; αc = ${fx(d.ac)} (hm/lm = ${fx(d.r)}) ; Vc = αc√f'c·Acw = ${fx(d.Vc,1)} t ; Vn,máx = 2.6√f'c·Acw = ${fx(d.Vnmax,1)} t</div>
+  <div class="eq">${esc(d.famsg)} → Vu diseño = ${fx(d.Vud,1)} t</div>
+  <div class="eq">ρh = máx(${d.rminH}, (Vu/φ − Vc)/(Acw·fy)) → colocado ${malla(d.nl,d.H)} : ρh = ${fx(d.H.rho,4)} ; Vs = ${fx(d.Vs,1)} t ; φVn = ${NORMAS[S.norma].phiV}·(Vc + Vs) = ${fx(d.phiVn,1)} t ${d.Vud<=d.phiVn*1.001?'≥':'<'} Vu</div>
+  <div class="eq">ρv ≥ 0.0025 + 0.5(2.5 − hm/lm)(ρh − 0.0025) ≥ ${d.rminV} → ${fx(d.rv,4)} ; colocado ${malla(d.nl,d.web)} : ρv = ${fx(d.web.rho,4)} ; s ≤ ${fx(d.smax,0)} cm</div>
+  <div class="eq">Elemento de borde: σ = Pu/Ag + Mu·(lm/2)/I = ${fx(d.sigmax,1)} kg/cm² ${d.EB?'≥':'<'} 0.2f'c = ${fx(0.2*S.fc,1)} kg/cm²${d.EB?` ; c = ${fx(d.c,1)} cm → longitud ≥ máx(c − 0.1lm, c/2) → ${d.ch.lb} cm`:''}</div>
+  <h4>Combinaciones más exigentes (flexocompresión)</h4><table class="t"><tr><th class="l">Combinación</th><th>Extremo</th><th>Pu (t)</th><th>Mu en el plano (t·m)</th><th>Mu fuera del plano (t·m)</th><th>Vu (t)</th><th>D/C</th></tr>${top.map(k=>`<tr><td class="l">${esc(k.n)}</td><td>${k.loc?'tope':'base'}</td><td>${fx(k.P,1)}</td><td>${fx(k.Mx,1)}</td><td>${fx(k.My,1)}</td><td>${fx(k.V,1)}</td><td class="${k.d>1?'bad':'ok'}">${fx(k.d)}</td></tr>`).join('')}</table></div>`}
+ el.innerHTML=h}
+
+/* ---- Derivas (E.030) ---- */
+function driftData(){const E=S.e030,R=+E.R||1,f=E.reg==='I'?0.85:0.75,lim=parseFloat(E.lim)||0.007,limTxt={'0.007':'concreto armado','0.005':'albañilería / ductilidad limitada','0.010':'acero o madera'}[E.lim]||'';
+ const ord=(ET.pisos||[]).slice().sort((a,b)=>b.z-a.z).map(p=>p.n),dirOf=c=>{const k=ET.map&&ET.map[c];if(k==='SX')return'X';if(k==='SY')return'Y';const u=c.toUpperCase().replace(/MAX|MIN/g,'');return /Y/.test(u)&&!/X/.test(u)?'Y':/X/.test(u)&&!/Y/.test(u)?'X':''};
+ const cases=Object.keys(ET.drifts).filter(c=>{const k=ET.map&&ET.map[c];return k!=='D'&&k!=='L'&&!/^(DEAD|LIVE|CM|CV|PP|SCP?)\d*$/i.test(c.trim())}).map(c=>({c,dir:dirOf(c)}));
+ const sts=[...new Set(cases.flatMap(q=>Object.keys(ET.drifts[q.c])))].sort((a,b)=>{const i=ord.indexOf(a),j=ord.indexOf(b);return(i<0?1e3:i)-(j<0?1e3:j)});
+ const val=(q,st)=>{const d=ET.drifts[q.c][st];if(!d)return null;return q.dir?d[q.dir]:Math.max(d.X,d.Y)};let mx={X:0,Y:0,'':0};cases.forEach(q=>sts.forEach(st=>{const v=val(q,st);if(v!=null)mx[q.dir]=Math.max(mx[q.dir],f*R*v)}));
+ return{R,f,lim,limTxt,cases,sts,val,mx}}
+function driftTable(dd){return`<table class="t"><tr><th class="l">Piso</th>${dd.cases.map(q=>`<th>${esc(q.c)}${q.dir?' ('+q.dir+')':''}<br><span style="font-weight:400">Δel → Δinel</span></th>`).join('')}</tr>${dd.sts.map(st=>`<tr><td class="l">${esc(st)}</td>${dd.cases.map(q=>{const v=dd.val(q,st);if(v==null)return'<td>—</td>';const di=dd.f*dd.R*v;return`<td class="${di>dd.lim?'bad':'ok'}">${(v*1000).toFixed(2)}‰ → <b>${(di*1000).toFixed(2)}‰</b></td>`}).join('')}</tr>`).join('')}</table>`}
+function renderDeriva(){const el=$('#m-deriva');if(!ET||!ET.drifts||!Object.keys(ET.drifts).length){el.innerHTML=`<div class="card"><h3>Control de derivas (E.030)</h3><p>Exporte desde ETABS la tabla <b>Story Drifts</b> (Analysis Results → Structure Output → Displacements) junto con las demás tablas y vuelva a importar el Excel.</p></div>`;return}
+ const dd=driftData(),ok=k=>dd.mx[k]<=dd.lim,kp=(t,v,c)=>`<div class="kpi"><span>${t}</span><b class="${c}">${v}</b></div>`;
+ el.innerHTML=`<div class="card"><h3>Control de derivas de entrepiso<span class="sp">E.030 · R = ${dd.R} · ${dd.f}·R · límite ${dd.lim} (${esc(dd.limTxt)})</span></h3>
+ <div class="kpis">${dd.mx.X?kp('Deriva inelástica máx X',(dd.mx.X*1000).toFixed(2)+'‰',ok('X')?'ok':'bad'):''}${dd.mx.Y?kp('Deriva inelástica máx Y',(dd.mx.Y*1000).toFixed(2)+'‰',ok('Y')?'ok':'bad'):''}${dd.mx['']?kp('Deriva máx (otros casos)',(dd.mx['']*1000).toFixed(2)+'‰',ok('')?'ok':'bad'):''}${kp('Límite',(dd.lim*1000).toFixed(1)+'‰','')}</div>
+ <div style="margin-top:8px">${msgsHTML([[ok('X')&&ok('Y')&&ok('')?'ok':'bad',ok('X')&&ok('Y')&&ok('')?'Las derivas cumplen el límite de la E.030.':'Hay entrepisos que superan el límite: rigidice la estructura (placas, columnas o vigas).']])}</div>
+ <div class="dwwrap" style="margin-top:8px">${driftTable(dd)}</div>
+ <p class="note">Δel: deriva del análisis elástico de ETABS (casos sísmicos con el espectro reducido por R). Δinel = ${dd.f}·R·Δel (${S.e030.reg==='I'?'estructura irregular':'estructura regular'}). Si sus casos de deriva ya incluyen el factor ${dd.f}·R, use R = ${(1/dd.f).toFixed(2)}.</p></div>`}
+
+document.addEventListener('click',e=>{const a=e.target.closest('[data-plsel]');if(!a)return;PLSEL=a.dataset.plsel;if(cur==='placa')renderPlaca();else goto('placa');const c=$('#m-placa .card:nth-of-type(2)');if(c)c.scrollIntoView({behavior:'smooth'})});
+document.addEventListener('change',e=>{if(e.target.id==='plPier'){PLPIER=e.target.value;PLSEL='';renderPlaca()}});
 
 /* ============================================================
    FORMULARIOS
@@ -924,6 +1058,8 @@ const FORMS={
  memo:[['Datos del proyecto',[['proj.nombre','Proyecto','tw'],['proj.ubic','Ubicación','tw'],['proj.ing','Ingeniero responsable','tw'],['proj.cip','Colegiatura','tw'],['proj.obs','Observaciones / conclusiones','a']]]]
 };
 FORMS.vlote=[['Armado para el diseño de todas las vigas',[['vlote.rec','Recubrimiento libre (cm)','n'],['vlote.est','Estribo','s',barOpts],['vlote.sup','Barra superior','s',barOpts],['vlote.inf','Barra inferior','s',barOpts]]]];
+FORMS.placa=[['Criterios de diseño de placas',[['e030.R','Coeficiente R (E.030)','n'],['placa.rec','Recubrimiento libre núcleos (cm)','n'],['placa.est','Estribo de núcleo','s',barOpts],['placa.bv','Malla vertical (barra mínima)','s',barOpts],['placa.bh','Malla horizontal (barra mínima)','s',barOpts]]]];
+FORMS.deriva=[['Control de derivas (E.030)',[['e030.R','R = R0·Ia·Ip','n'],['e030.reg','Estructura','s',[['R','Regular (0.75·R)'],['I','Irregular (0.85·R)']]],['e030.lim','Material predominante','s',[['0.007','Concreto armado (0.007)'],['0.005','Albañilería / ductilidad limitada (0.005)'],['0.010','Acero o madera (0.010)']]]]]];
 FORMS.lote=[['Parámetros del diseño en lote',[['lote.rec','Recubrimiento libre (cm)','n'],['lote.est','Estribo','s',barOpts],['lote.rmax','Cuantía máxima (%)','n']]]];
 const VDIS=new Set(['viga.luces','viga.izq','viga.der','viga.wd','viga.wl','viga.pp','viga.ms']);
 const fAt=k=>(ETK.has(k)?' class="et"':'')+((S.viga.etabs&&VDIS.has(k))?' disabled':'');
@@ -945,9 +1081,11 @@ function buildSide(id){let h='';const forms=FORMS[id].map(([lg,fs])=>`<fieldset>
    :`<table class="t" style="margin-top:6px"><tr><th>Grupo</th><th class="l">Casos de ETABS</th></tr>${[['D','CM'],['L','CV'],['SX','Sismo X'],['SY','Sismo Y']].map(([k,n])=>`<tr><th>${n}</th><td class="l">${esc((cs[k]||[]).join(', ')||'—')}</td></tr>`).join('')}</table>`;
   h=`<fieldset class="etbox"><legend>Modelo importado de ETABS</legend><div class="selinfo"><b>${esc(ET.archivo||'Modelo ETABS')}</b><br>${ET.live?'<span class="ok">● En vivo</span> · ':''}${ET.version?'ETABS '+esc(ET.version)+' · ':''}${(ET.pisos||[]).length} pisos · ${nC} columnas · ${nV} vigas<br>f'c = ${S.fc} · fy = ${S.fy} kg/cm²${ET.tabs?'<br><span class="note">Tablas: '+esc(ET.tabs.join(', '))+'</span>':''}${mapUI}</div>
   <div class="f w" style="margin-top:8px"><label>Elegir elemento (o haga clic en el 3D)</label><select id="etPick"><option value="">— columna o viga —</option><optgroup label="Columnas">${opt('C','ec')}</optgroup><optgroup label="Vigas">${opt('V','ev')}</optgroup></select></div>
-  <div class="btns"><button class="btn" data-goto="lote">📋 Diseñar todas las columnas</button><button class="btn" data-goto="vlote">📐 Diseñar todas las vigas</button>${LOCAL||WEB?'<button class="btn" id="bLive2">🔌 Volver a leer</button>':''}<button class="btn sec" id="bEtabs2">${LOCAL||WEB?'Subir Excel':'Reimportar'}</button><button class="btn sec" id="bEtOff">Quitar ETABS</button></div>${ET.map?'<div class="f w" style="margin-top:8px"><label>Agregar otra tabla copiada de ETABS</label><textarea class="paste" id="etPaste" placeholder="Ctrl+V aquí"></textarea></div><div class="btns"><button class="btn sec" id="bEtPaste">Agregar tabla pegada</button></div>':''}</fieldset>`}
+  <div class="btns"><button class="btn" data-goto="lote">📋 Diseñar todas las columnas</button><button class="btn" data-goto="vlote">📐 Diseñar todas las vigas</button><button class="btn" data-goto="placa">▦ Diseñar placas</button><button class="btn sec" data-goto="deriva">📊 Derivas</button>${LOCAL||WEB?'<button class="btn" id="bLive2">🔌 Volver a leer</button>':''}<button class="btn sec" id="bEtabs2">${LOCAL||WEB?'Subir Excel':'Reimportar'}</button><button class="btn sec" id="bEtOff">Quitar ETABS</button></div>${ET.map?'<div class="f w" style="margin-top:8px"><label>Agregar otra tabla copiada de ETABS</label><textarea class="paste" id="etPaste" placeholder="Ctrl+V aquí"></textarea></div><div class="btns"><button class="btn sec" id="bEtPaste">Agregar tabla pegada</button></div>':''}</fieldset>`}
  else if(id==='modelo'&&LOCAL)h=`<fieldset class="etbox"><legend>Conectado a ETABS</legend><div class="selinfo" id="liveInfo">Comprobando ETABS…</div><ol class="steps"><li>Abre tu modelo en ETABS y corre el análisis (y si quieres, el diseño de concreto).</li><li>Pulsa <b>Leer de ETABS</b>.</li></ol><div class="btns"><button class="btn" id="bLive2">🔌 Leer de ETABS</button><button class="btn sec" id="bEtabs2">Subir Excel</button></div></fieldset>`+forms;
  else if(id==='modelo')h=`<fieldset class="etbox"><legend>Traer datos de ETABS (sin programas)</legend><ol class="steps"><li>En ETABS, con el análisis corrido: <b>File → Export → ETABS Tables to Excel</b>.</li><li>Marque las tablas: <b>Element Forces – Columns</b>, <b>Element Forces – Beams</b>, <b>Frame Assignments – Section Properties</b> y <b>Frame Section Property Definitions – Concrete Rectangular</b>.</li><li>Para ver el 3D agregue: <b>Point Object Connectivity</b>, <b>Column Object Connectivity</b> y <b>Beam Object Connectivity</b>.</li><li>Suba aquí el Excel.</li></ol><div class="btns"><button class="btn" id="bEtabs2">⚡ Subir Excel de ETABS</button>${WEB?'<button class="btn sec" id="bLive2">🔌 Leer de ETABS (conector)</button>':''}</div>${WEB?'<p class="note">Con el conector abierto en esta PC (INICIAR.bat), lee el modelo directo de ETABS sin Excel. <a href="conector/StructuralDesign_Conector_ETABS.zip" style="color:#34d399">Descargar el conector</a></p>':''}<div class="f w" style="margin-top:8px"><label>…o pegue una tabla copiada desde ETABS (con encabezados)</label><textarea class="paste" id="etPaste" placeholder="Ctrl+V aquí"></textarea></div><div class="btns"><button class="btn sec" id="bEtPaste">Agregar tabla pegada</button></div></fieldset>`+forms;
+ else if(id==='placa')h=`<fieldset class="etbox"><legend>Diseño de placas (muros)</legend><div class="selinfo">Diseña cada placa piso por piso con sus fuerzas de ETABS: flexocompresión biaxial con núcleos y malla, corte amplificado por capacidad, elementos de borde y cuantías mínimas. Lee los <b>Pier</b> de ETABS (tablas <b>Pier Forces</b> y <b>Pier Section Properties</b>) y también las columnas tipo muro (lm/t ≥ 4).</div></fieldset>`+forms;
+ else if(id==='deriva')h=`<fieldset class="etbox"><legend>Derivas de entrepiso</legend><div class="selinfo">Lee la tabla <b>Story Drifts</b> de ETABS y verifica la deriva inelástica (0.75R o 0.85R por la elástica) contra el límite de la E.030.</div></fieldset>`+forms;
  else if(id==='vlote')h=`<fieldset class="etbox"><legend>Diseño de todas las vigas</legend><div class="selinfo">Recorre todas las vigas del modelo ETABS, las une en ejes continuos entre columnas y diseña cada una con sus propias fuerzas (flexión, corte por capacidad, deflexiones y fisuración). Elija un tramo para ver su diseño en detalle.</div></fieldset>`+forms;
  else if(id==='lote')h=`<fieldset class="etbox"><legend>Diseño de todas las columnas</legend><div class="selinfo">Agrupa las columnas de ETABS por <b>tipo de sección</b> (C-1, C-2, C-3…) y propone un armado único por tipo que cumple en todos los pisos.</div></fieldset>`+forms;
  else h=forms;
@@ -1040,8 +1178,11 @@ function renderMemo(){const P=S.proj,B=R.viga,Rc=R.col,Rz=R.zap,N=NORMAS[S.norma
   <div class="mblock"><div style="display:flex;gap:6px">${Pp.px}${Pp.py}</div></div>
   <div class="mblock"><div class="eq">Esbeltez (k = 1, r = 0.3h): kLu/r en X = ${fx(Rc.sl.x.kl,1)}, en Y = ${fx(Rc.sl.y.kl,1)} ; límite ${Rc.sl.lim} → ${Rc.sl.x.slender||Rc.sl.y.slender?'se amplifican los momentos: δns = 1/(1 − Pu/0.75Pc), EI = 0.4EcIg/(1+βd), M2,mín = Pu(1.5 + 0.03h)':'no se requiere amplificar momentos'}</div><h4>Verificación por combinación</h4><table class="t"><tr><th class="l">Combinación</th><th>Pu</th><th>Mux</th><th>Muy</th><th>Vu</th><th>D/C</th><th>Estado</th></tr>${Rc.combos.map(c=>`<tr><td class="l">${esc(c.n)}</td><td>${fx(c.P)}</td><td>${fx(c.Mx)}</td><td>${fx(c.My)}</td><td>${fx(c.V)}</td><td>${fx(c.dcr)}</td><td class="${c.dcr>1?'bad':'ok'}">${c.dcr>1?'NO CUMPLE':'CUMPLE'}</td></tr>`).join('')}</table>
   <h4>Refuerzo transversal</h4><div class="eq">Lo = máx(hn/6, máx(b,h), 50) = ${fx(tr.Lo,0)} cm ; so = ${fx(tr.so,1)} cm ; fuera de Lo s = ${fx(tr.sout,1)} cm</div><div class="eq">Corte por capacidad: Vu,cap = ${fx(tr.Vcap)} t (Mn = ${fx(tr.Mn,1)} t·m, hn = ${fx(C.hn)} m) ; Vu análisis = ${fx(tr.Van)} t</div><div class="eq">Vu = ${fx(tr.Vu)} t ; Vc = 0.53√f'c(1 + Nu/140Ag)·b·d = ${fx(tr.Vc)} t ; φVc = ${fx(tr.phiVc)} t</div><div class="eq">${esc(tr.txt)}</div></div>`}
- if(ET&&VLOTE&&VLOTE.key===vloteKey()&&VLOTE.items.length)h+=`<div class="mblock"><h2>${sec++}. Cuadro de vigas (todas las vigas del modelo ETABS)</h2>${vloteTable(VLOTE.items.map((q,i)=>({...q,i})),false)}<p>Cada viga continua entre columnas se diseñó con las fuerzas internas de ETABS de sus propios elementos, con el armado indicado en el cuadro.</p></div>`;
- if(ET&&LOTE&&LOTE.key===loteKey())h+=`<div class="mblock"><h2>${sec++}. Cuadro de columnas (todas las columnas del modelo ETABS)</h2>${loteTable(false)}<p>Refuerzo mínimo por tipo que cumple flexocompresión biaxial, con esbeltez, en todas las columnas del tipo y con todas las combinaciones.</p></div>`;
+ if(ET){try{ensureLotes()}catch(e){console.error(e)}}
+ if(ET&&VLOTE&&VLOTE.items.length)h+=`<div class="mblock"><h2>${sec++}. Cuadro de vigas (todas las vigas del modelo ETABS)</h2>${vloteTable(VLOTE.items.map((q,i)=>({...q,i})),false)}<p>Cada viga continua entre columnas se diseñó con las fuerzas internas de ETABS de sus propios elementos, con el armado indicado en el cuadro.</p><h4>Diseño tramo por tramo</h4>${vloteSpansTable(VLOTE.items)}</div>`;
+ if(ET&&LOTE&&LOTE.types.length)h+=`<div class="mblock"><h2>${sec++}. Cuadro de columnas (todas las columnas del modelo ETABS)</h2>${loteTable(false)}<h4>Verificación columna por columna</h4>${colPerTable()}<p>Refuerzo mínimo por tipo que cumple flexocompresión biaxial, con esbeltez, en todas las columnas del tipo y con todas las combinaciones.</p></div>`;
+ if(ET&&PLOTE&&PLOTE.items.length)h+=`<div class="mblock"><h2>${sec++}. Cuadro de placas (muros de concreto armado)</h2>${ploteTable(PLOTE.items.map((q,i)=>({...q,i})),false)}<p>${esc(placaCrit())}</p></div>`;
+ if(ET&&ET.drifts&&Object.keys(ET.drifts).length){const dd=driftData();h+=`<div class="mblock"><h2>${sec++}. Control de derivas de entrepiso (E.030)</h2>${driftTable(dd)}<p>Deriva inelástica = ${dd.f}·R·Δelástica, con R = ${dd.R}; límite ${dd.lim} (${esc(dd.limTxt)}).</p></div>`}
  if(Rz&&!Rz.err){const Z=Rz.Z,it=Rz.it;
   h+=`<div class="mblock"><h2>${sec++}. Diseño de zapata aislada – ${esc(Z.nombre)}</h2>
   <div class="eq">qneta = qadm − γm·Df − s/c = ${fx(Z.qa*10)} − ${Z.gm}·${Z.df} − ${Z.sc} = ${fx(Rz.qn)} t/m²</div>
@@ -1072,7 +1213,7 @@ function selInfo(){const el=$('#selInfo');if(!el)return;if(ET){etSel();return}if
    ============================================================ */
 let cur='modelo';
 function goto(t){cur=t;document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+t));renderCur();if(t==='modelo')requestAnimationFrame(()=>modelView.draw());try{history.replaceState(null,'','#'+t)}catch(e){}}
-function renderCur(){try{if(cur==='viga')renderViga();else if(cur==='col')renderCol();else if(cur==='lote')renderLote();else if(cur==='vlote')renderVlote();else if(cur==='zap')renderZap();else if(cur==='memo')renderMemo()}catch(e){console.error(e);toast('Error: '+e.message)}}
+function renderCur(){try{if(cur==='viga')renderViga();else if(cur==='col')renderCol();else if(cur==='lote')renderLote();else if(cur==='vlote')renderVlote();else if(cur==='placa')renderPlaca();else if(cur==='deriva')renderDeriva();else if(cur==='zap')renderZap();else if(cur==='memo')renderMemo()}catch(e){console.error(e);toast('Error: '+e.message)}}
 function recompute(){try{R.viga=computeBeam()}catch(e){R.viga={err:e.message};console.error(e)}try{R.col=computeCol()}catch(e){R.col={err:e.message};console.error(e)}try{R.zap=computeZap()}catch(e){R.zap={err:e.message};console.error(e)}
  $('#projTitle').textContent=S.proj.nombre+' — '+NORMAS[S.norma].name;etChip();renderCur()}
 document.addEventListener('click',e=>{const g=e.target.closest('[data-goto]');if(g)goto(g.dataset.goto);const t=e.target.closest('#tabs button');if(t)goto(t.dataset.t)});
@@ -1131,7 +1272,7 @@ $('#bResetView').onclick=()=>{modelView.yaw=-0.75;modelView.pitch=0.5;modelView.
 $('#bTop').onclick=()=>{modelView.yaw=0;modelView.pitch=1.5707;modelView.draw()};
 $('#chkSlab').onchange=()=>refreshModel(false);
 
-function init(re){S.vlote=S.vlote||structuredClone(DEF.vlote);['modelo','viga','col','lote','vlote','zap','memo'].forEach(buildSide);syncHeader();recompute();refreshModel(true);}
+function init(re){S.vlote=S.vlote||structuredClone(DEF.vlote);S.placa=S.placa||structuredClone(DEF.placa);S.e030=S.e030||structuredClone(DEF.e030);['modelo','viga','col','lote','vlote','placa','deriva','zap','memo'].forEach(buildSide);syncHeader();recompute();refreshModel(true);}
 modelView=new View3D($('#cvModel'));modelView.onPick=id=>{SEL=id;refreshModel(false)};
 init();
 const h0=(location.hash||'').slice(1);if(['modelo','viga','col','lote','zap','memo'].includes(h0))goto(h0);
